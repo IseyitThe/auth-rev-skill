@@ -1,0 +1,150 @@
+# Accounts and credentials
+
+Follow each credential from issuance through renewal, expiration, or
+revocation. A signature can remain valid after a user loses permission.
+Check how the application handles that interval.
+
+## Account state transitions
+
+Map the transitions in request handlers and database updates. Separate
+account status, email ownership, factor completion, tenant membership, and
+session validity. They can change independently. Record the actor, proof,
+allowed transition, side effects, and resulting permissions for each edge.
+
+| Transition | Required evidence | Useful local assertion |
+| --- | --- | --- |
+| Visitor to registered account | Accepted fields, canonical identifier, uniqueness constraint, initial role assignment | A fresh account receives exactly the documented initial access. A duplicate registration cannot modify the existing account. |
+| Pending to verified | Server-issued proof bound to the current address and account | Replacing an unverified address invalidates proof for the old address. |
+| Invited to member | Intended recipient, tenant, role, expiry, and invitation state | Acceptance creates one intended membership. A revoked or consumed invitation creates none. |
+| Password accepted to MFA pending | Server records partial authentication and allowed next steps | The partial session can complete its challenge but cannot reach operations that require full assurance. |
+| Authenticated to elevated | Fresh proof for the intended subject and purpose | Elevated access ends at the server-defined deadline without extending unrelated privileges. |
+| Active to suspended or deleted | Authoritative account status and downstream invalidation policy | Existing sessions, refresh credentials, queued tasks, and cached grants follow the stated policy. |
+| Restored or recreated account | Stable identity, ownership, and membership policy | A recycled address cannot silently inherit historical access belonging to another identity. |
+
+Do not assume every project requires email verification, MFA, or immediate
+token revocation. Identify the intended policy and describe any remaining
+exposure separately from a demonstrated violation.
+
+## Registration, passwords, and recovery
+
+- Trace input binding to stored fields. Check canonicalization at registration,
+  sign-in, invitation, linking, and reset. Preserve provider-specific identity
+  semantics. Do not invent email equivalence rules.
+- Check that password verification uses the project's maintained password
+  hashing library and supported parameters. Review legacy hash upgrades,
+  failed verification, and transaction rollback without logging hashes or
+  raw secrets. Never introduce a homegrown password algorithm.
+- Compare the public response, status, and follow-up behavior for seeded
+  synthetic accounts. Respect intentional product disclosures. Test server
+  rate limits with a preloaded counter and controlled clock. Avoid generating
+  repeated real requests or locking actual users.
+- Identify the lifecycle of verification links, password reset codes, recovery
+  codes, and magic links. Check purpose, account, destination, expiry, delivery,
+  storage, consumption, and invalidation on account changes. Build links from
+  the configured application origin. Keep codes out of analytics and logs.
+- Verify that the change and consumption of a single-use proof succeed or
+  fail together. Check the product's behavior for a second delivery, a new
+  issuance, a canceled request, and an interrupted transaction.
+- Determine what happens to existing sessions, remembered devices, API
+  credentials, and pending address changes after recovery. Identify any
+  required user notification without sending real mail or SMS.
+
+## MFA, passkeys, and trusted devices
+
+1. Trace enrollment, completion, reauthentication, device trust, replacement,
+   recovery, and removal as separate operations. Identify the independent
+   proof required for sensitive factor changes. A previously remembered
+   browser may have narrower rights than a freshly verified user.
+2. For OTP or push approval, check the transaction binding, intended subject,
+   expiry, retry budget, terminal state, and single successful consumption.
+   Use provider fixtures for approved, denied, pending, canceled, expired,
+   and unavailable results. A late callback must respect the terminal state.
+3. For WebAuthn, review the relying party's registration and authentication
+   verification settings. Confirm the expected challenge, ceremony type,
+   origin, relying party ID, credential ownership, signature, and presence
+   or verification flags required by policy. Keep verification in a maintained
+   library. Use local virtual authenticators or existing library fixtures.
+4. For trusted devices, record who can issue trust, how it expires, which
+   operations it covers, and how to remove a device. Test factor replacement
+   and account suspension with synthetic remembered sessions.
+
+## Sessions, renewal, and revocation
+
+Create a row for every cookie, server session, refresh token family, access token,
+temporary challenge, cached permission, and persistent connection in scope.
+Record the issuer, subject, audience, verifier, storage location, lifetime,
+renewal condition, and revocation signal. Use symbolic names for values.
+
+- On login and elevation, check rotation of relevant session identifiers,
+  transfer of safe state, and invalidation of the previous authorization
+  level. Compare two independent sessions so single-device logout and
+  account-wide termination are tested separately.
+- Verify idle and absolute timeouts on the server with a controlled clock.
+  Include the documented boundary and clock tolerance. Check whether
+  refresh, background polling, or reconnect changes the intended timeout.
+- Distinguish clearing a local cookie, invalidating server state, ending an
+  upstream identity provider session, and terminating outstanding bearer
+  tokens. Record the longest observed residual access window and its source.
+- When refresh tokens rotate, check whether a successful exchange retires
+  the old credential and how the implementation handles legitimate retries,
+  family revocation, and transaction failures. For OAuth public clients,
+  review rotation or sender constraints against the applicable profile.
+- Review browser cookie host, domain, path, transport, script access, and
+  cross-site behavior. Check logout and deletion using the actual cookie
+  scope. Test CSRF defenses on cookie-authenticated state changes, including
+  account linking and settings updates.
+
+## Token validation and federation
+
+### JWT and opaque tokens
+
+Identify the expected token type at each consumer. Trace verification before
+claim use. Check configured keys, permitted algorithms, issuer, audience,
+expiration, any activation time, subject mapping, and required scopes against
+the token profile. An ID token and an API access token serve different roles.
+For opaque credentials, review the trusted lookup or introspection response,
+active state, audience, scope, cache policy, and outage handling.
+
+Use local library fixtures with distinct purposes. Confirm the expected token
+works and that an unrelated purpose, expired credential, or absent verification
+result cannot create a principal. For key rotation, test accepted and retired
+test keys at the configured dates. Distinguish valid cached keys from an
+unverified response when a provider is unavailable.
+
+### OAuth and OpenID Connect
+
+Trace the start and completion of the same transaction. Record the configured
+provider, redirect URI, requesting client, initiating browser session, state
+or other applicable request binding, PKCE requirements, nonce where used,
+and expected identity claims. For native apps include the platform callback
+handler and how the original local transaction is recovered.
+
+Use a local test provider to complete a normal sign-in. Compare that result
+with a canceled sign-in, an expired transaction, an unknown issuer, and a
+callback for another transaction. Verify the local account mapping before session
+issuance. For linking, identify how the current user proves control of the
+new identity and whether the provider subject already belongs elsewhere.
+Track issuer and subject together across providers.
+
+### SAML and enterprise provisioning
+
+Use the project's SAML library and fixture set. Trace trusted issuer and
+metadata, signature validation of the exact assertion consumed, destination,
+recipient, audience, time bounds, and request correlation when applicable.
+Distinguish service-provider-initiated and identity-provider-initiated flows.
+Confirm that group mapping is constrained to the correct organization.
+
+For provisioning, deprovisioning, or directory sync, identify the source of
+truth for roles, disabled accounts, and group membership. Check delayed and
+duplicate notifications with local events. Verify that administrative and
+support actions preserve the initiating actor in audit records.
+
+## Protocol references
+
+Consult the version used by the project. Relevant guidance includes
+[OWASP password storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html),
+[MFA](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html),
+[WebAuthn verification](https://www.w3.org/TR/webauthn-3/#sctn-verifying-assertion),
+[JWT BCP](https://www.rfc-editor.org/rfc/rfc8725.html),
+[OAuth security BCP](https://www.rfc-editor.org/rfc/rfc9700.html), and
+[SAML security](https://cheatsheetseries.owasp.org/cheatsheets/SAML_Security_Cheat_Sheet.html).

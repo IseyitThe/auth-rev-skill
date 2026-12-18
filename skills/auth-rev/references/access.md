@@ -1,0 +1,110 @@
+# Permissions across services
+
+Start with the application's access rules. Once the server identifies
+the caller, check how it decides which actions, resources, tenants, and
+fields that caller can access in the current state.
+
+## Construct a permission matrix
+
+For each high-impact operation, choose only the actors and conditions that
+exist in the product. Record expected outcomes before running tests.
+
+| Dimension | Representative fixtures |
+| --- | --- |
+| Identity | Anonymous, partial session, active, expired, disabled, service principal |
+| Relationship | Owner, shared reader, editor, unrelated member, another tenant |
+| Authority | Ordinary user, scoped administrator, delegated support, background worker |
+| Action | List, search, read, create, update, delete, share, export, administer |
+| State | Draft, published, locked, archived, transferred, deleted |
+| Time | Before approval, after approval, after revocation, during a delayed job |
+
+Choose one legitimate baseline for each operation. Change one dimension at
+a time, then combine dimensions only where policies interact. For example,
+a workspace administrator may manage its members but have no authority over
+another workspace. Neither ownership nor a broad role is a universal rule.
+
+### Keep identity, selection, and authority separate
+
+- A tenant selector chooses context. Verify membership and the requested
+  action against that same tenant. Check the tenant on both sides of a
+  relationship when linking records, moving objects, or granting membership.
+- Treat a resource identifier as a selector. Apply the correct scope before
+  returning rows, aggregates, counts, or derived metadata. A list endpoint
+  can reveal information even when individual record reads are restricted.
+- Derive writable and readable fields independently. Include nested objects,
+  profile updates, import tools, and generated serializers. Check who may
+  assign a role, change ownership, set verification, or approve an account.
+- For multi-object operations, specify whether the whole operation fails or
+  only authorized rows are processed. Assert the contract for every row and
+  for any resulting notification or export.
+- When acting on behalf of another user, preserve the initiating actor,
+  effective subject, reason, tenant, authorized scope, and expiry. Ensure
+  the change is attributable without recording credentials.
+
+## Find where each service checks access
+
+| Boundary | What to read | What to verify in isolation |
+| --- | --- | --- |
+| Browser and gateway | Cookie rules, CSRF protection, permitted origins, proxy identity contract, service middleware | A legitimate browser flow works. A missing required session or CSRF proof leaves state unchanged. CORS configuration alone cannot authorize an operation. |
+| HTTP routes and server actions | Mounted route groups, policy order, body binding, redirects, and response serialization | The intended server middleware runs before rendering private content or committing an action, including error handlers. |
+| GraphQL and RPC | Resolver context, nested fields, batching loaders, interceptors, streams | Field-level rules survive nested reads and the cache stays scoped to the caller. Streaming messages retain the correct actor. |
+| Database and object storage | Query scopes, row policies, connection roles, storage rules, and signed grants | Test with the ordinary app role and separate users. Scope storage access to the intended object, operation, and lifetime. |
+| Real-time applications and games | Connection identity, room membership, server event handlers, reconnect, presence, and outbound fan-out | The server authorizes individual actions. A revoked member stops receiving protected updates and cannot continue protected operations. |
+| Internal services | Service credentials, forwarded user context, destination selection, and retry behavior | The service authenticates the caller and grants only the allowed action on behalf of the intended subject. |
+| External APIs and webhooks | Provider verification, configured destination, target account, event lifecycle, and deduplication | Synthetic valid events apply once. Invalid or unrelated events cause no protected effect. A timeout never becomes implicit approval. |
+| Local IPC and extensions | Calling principal, process privileges, message schema, and permitted operations | A test caller can request only the explicitly permitted operations and resources. |
+| Jobs, exports, and notifications | Queue producer, stored actor, worker role, file contents, delivery recipient, and download policy | The job obeys its grant at execution time and the recipient is authorized at delivery under the product's policy. |
+
+## Delegation and lifetime
+
+When a request leaves the original server, record whether the next service
+uses its own grant, a user delegation, or a fixed authorization snapshot.
+Determine which component must reevaluate access. Do not assume that the
+worker should inherit all privileges of its service account.
+
+Consider a user who requests an export and leaves the workspace before the
+worker runs. Some products honor the original approval. Others require
+membership at delivery. Check the documented rule. In a local test, pause
+the worker, remove the member, and resume the job. Inspect the exported
+file, recipient, link lifetime, and audit event. If the policy is unclear,
+report the ambiguity separately.
+
+For sensitive approvals, bind the approval to the final subject, action,
+resource, and material parameters. Review whether a change in those facts
+requires fresh approval. Check the last server decision before commit. For
+a balance, inventory item, or entitlement, calculate the authoritative result
+from server state and verified provider records.
+
+## Caches, storage, and failure handling
+
+1. List what may survive a request, including permission caches, CDN entries,
+   process-local objects, session stores, device caches, connection state,
+   background tasks, and download links. Record the cache key and the event
+   that expires or invalidates it.
+2. Use two synthetic users and a tenant switch to test isolation. Compare
+   response body, counts, previews, filenames, and derived records. Check
+   that user A's data cannot appear in user B's next view.
+3. Model a policy timeout, missing account, unavailable provider, canceled
+   action, and failed transaction as relevant. Only an affirmative decision
+   can authorize a protected effect. Preserve public functionality and the
+   difference between denial and a temporary outage in observability.
+4. For one-time effects, verify the transaction boundary, retry contract,
+   and duplicate suppression. Use deterministic local coordination instead
+   of load tests. Check the durable state and queued work after rollback.
+5. Review authentication logs, crash reports, tracing attributes, redirect
+   targets, analytics, and error responses for accidental disclosure. Use
+   synthetic markers. Retain enough nonsecret context to explain who made a
+   decision and why, subject to the project's privacy rules.
+
+## Distinguish UI state from server permissions
+
+UI visibility, opaque identifiers, TLS, an application signature, or a
+device integrity signal may each serve a purpose. Locate the explicit server
+policy for the requested action. A trusted boolean result can represent
+that decision. A caller-provided boolean cannot establish it.
+
+Further reading includes OWASP guidance on
+[access control](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html),
+[transaction authorization](https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html),
+[logging](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html),
+and [WebSockets](https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html).

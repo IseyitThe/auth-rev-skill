@@ -1,0 +1,11 @@
+/example-skills/
+/node_modules/
+/.agents/
+/.codex/
+/.env
+/.env.*
+/*.tgz
+/auth-rev-skill-*.zip
+*.log
+.DS_Store
+Thumbs.db

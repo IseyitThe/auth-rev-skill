@@ -1,0 +1,35 @@
+{
+  "name": "auth-rev",
+  "version": "0.2.0",
+  "description": "An agent skill for tracing authentication flows, testing server-side permissions, and fixing access control bugs.",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/IseyitThe/auth-rev-skill.git"
+  },
+  "keywords": [
+    "agent-skills",
+    "codex",
+    "claude-code",
+    "cursor",
+    "authentication",
+    "authorization",
+    "security-review"
+  ],
+  "bin": {
+    "auth-rev": "bin/auth-rev.mjs"
+  },
+  "files": [
+    "bin/auth-rev.mjs",
+    "bin/agents.json",
+    "skills/auth-rev/SKILL.md",
+    "skills/auth-rev/agents/openai.yaml",
+    "skills/auth-rev/references/*.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/install.test.mjs"
+  }
+}

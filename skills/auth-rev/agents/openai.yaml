@@ -1,0 +1,4 @@
+interface:
+  display_name: "Auth Rev"
+  short_description: "Review authentication and test server-side permissions"
+  default_prompt: "Use $auth-rev to review login, registration, and API permissions. Fix confirmed issues and show the local test results."

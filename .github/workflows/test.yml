@@ -1,0 +1,26 @@
+name: Test installer
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - name: Install the packaged skill
+        shell: bash
+        run: |
+          archive=$(npm pack --silent)
+          mkdir smoke
+          cp "$archive" smoke/
+          cd smoke
+          npx --offline --yes --package="./$archive" auth-rev --all
+          diff -r ../skills/auth-rev .agents/skills/auth-rev
+          diff -r ../skills/auth-rev .claude/skills/auth-rev
