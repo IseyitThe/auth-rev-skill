@@ -168,9 +168,10 @@ out of the request.
 
 ## Review guides
 
-The [skill instructions](skills/auth-rev/SKILL.md) link to five guides.
-A full review uses all five. A focused review uses the sections relevant to
-your question.
+The [skill instructions](skills/auth-rev/SKILL.md) link to six guides.
+A full web or API review uses the first five; desktop, game, mobile, loader,
+or Electron clients also use the client protection guide. A focused review uses
+only the sections relevant to your question.
 
 | Guide | Questions it helps answer |
 | --- | --- |
@@ -179,6 +180,7 @@ your question.
 | [Permissions across services](skills/auth-rev/references/access.md) | Do ownership, role, and tenant rules hold across REST, GraphQL, WebSockets, SSE streams, custom TCP sockets, storage, webhooks, caches, and workers? |
 | [Acceptance tests](skills/auth-rev/references/checks.md) | Which allowed and denied cases should the project cover? What should each test assert? |
 | [Verification and reporting](skills/auth-rev/references/verification.md) | Did the test reach the intended control? What changed after the fix? What remains unverified? |
+| [Client protection](skills/auth-rev/references/client-protection.md) | How should anti-debug, anti-attach, hardware/runtime attestation, pinned trust roots, memory hygiene, and behavioral risk scoring be reviewed without mistaking them for server auth? |
 
 ### Focused prompts
 

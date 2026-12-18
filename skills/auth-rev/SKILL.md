@@ -28,11 +28,15 @@ and the tests still needed. Report only actions you actually took.
 | What can the caller read or change? | [Permissions across services](references/access.md) | Permissions for each action, delegated access, and side effects |
 | What should the test assert? | [Acceptance tests](references/checks.md) | Paired cases for allowed and denied requests |
 | What did the tests establish? | [Verification and reporting](references/verification.md) | Changes, regression results, remaining risks, and coverage |
+| Does a desktop, mobile, or game client use anti-debug or attestation? | [Client protection](references/client-protection.md) | Trust boundaries, attestation checks, tamper-resistance gaps, and telemetry policy |
 
-Use all five guides for a full review. For a focused task, read only the
-relevant sections. Resolve links relative to this file. If you received the
-instructions as plain text, use the attached sections with matching filenames.
-If a guide is missing, note the gap and continue with the workflow below.
+Use the first five guides for a full web or API review, and add
+[Client protection](references/client-protection.md) when the project includes
+a desktop, game, mobile, loader, or Electron client. For a focused task, read
+only the relevant sections. Resolve links relative to this file. If you
+received the instructions as plain text, use the attached sections with
+matching filenames. If a guide is missing, note the gap and continue with the
+workflow below.
 
 ## Scope and test environment
 
