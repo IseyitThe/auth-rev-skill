@@ -28,12 +28,18 @@ another workspace. Neither ownership nor a broad role is a universal rule.
 - A tenant selector chooses context. Verify membership and the requested
   action against that same tenant. Check the tenant on both sides of a
   relationship when linking records, moving objects, or granting membership.
+  For nested routes such as `/orgs/{orgId}/projects/{projectId}`, verify that
+  the child resource actually belongs to `{orgId}` rather than authorizing the
+  parent and loading the child by bare ID.
 - Treat a resource identifier as a selector. Apply the correct scope before
   returning rows, aggregates, counts, or derived metadata. A list endpoint
   can reveal information even when individual record reads are restricted.
-- Derive writable and readable fields independently. Include nested objects,
-  profile updates, import tools, and generated serializers. Check who may
-  assign a role, change ownership, set verification, or approve an account.
+  Check whether `403` vs `404` status codes or distinct error bodies act as an
+  existence oracle for inaccessible resources under the product's policy.
+- Derive writable and readable fields independently to prevent mass assignment
+  (over-posting). Include nested objects, profile updates, import tools, and
+  generated serializers. Check who may assign a `role`, `tenantId`, `ownerId`,
+  `plan`, or verification/approval flag.
 - For multi-object operations, specify whether the whole operation fails or
   only authorized rows are processed. Assert the contract for every row and
   for any resulting notification or export.
@@ -45,8 +51,8 @@ another workspace. Neither ownership nor a broad role is a universal rule.
 
 | Boundary | What to read | What to verify in isolation |
 | --- | --- | --- |
-| Browser and gateway | Cookie rules, CSRF protection, permitted origins, proxy identity contract, service middleware | A legitimate browser flow works. A missing required session or CSRF proof leaves state unchanged. CORS configuration alone cannot authorize an operation. |
-| HTTP routes and server actions | Mounted route groups, policy order, body binding, redirects, and response serialization | The intended server middleware runs before rendering private content or committing an action, including error handlers. |
+| Browser and gateway | Cookie rules, CSRF protection, permitted origins, proxy identity contract, path/method normalization, service middleware | A legitimate browser flow works. A missing required session or CSRF proof leaves state unchanged. Untrusted clients cannot spoof `X-Forwarded-User`, `X-Forwarded-For`, or `X-Forwarded-Host`. CORS configuration alone cannot authorize an operation. |
+| HTTP routes and server actions | Mounted route groups, policy order, body binding, method overrides (`HEAD`, `X-HTTP-Method-Override`), redirects, and response serialization | The intended server middleware and handler/data-layer checks run before rendering private content or committing an action, including error handlers, alternate path encodings, and direct server action calls. |
 | GraphQL and RPC | Resolver context, nested fields, batching loaders, interceptors, streams | Field-level rules survive nested reads and the cache stays scoped to the caller. Streaming messages retain the correct actor. |
 | Database and object storage | Query scopes, row policies, connection roles, storage rules, and signed grants | Test with the ordinary app role and separate users. Scope storage access to the intended object, operation, and lifetime. |
 | Real-time applications and games | Connection identity, room membership, server event handlers, reconnect, presence, and outbound fan-out | The server authorizes individual actions. A revoked member stops receiving protected updates and cannot continue protected operations. |
@@ -88,9 +94,11 @@ from server state and verified provider records.
    action, and failed transaction as relevant. Only an affirmative decision
    can authorize a protected effect. Preserve public functionality and the
    difference between denial and a temporary outage in observability.
-4. For one-time effects, verify the transaction boundary, retry contract,
-   and duplicate suppression. Use deterministic local coordination instead
-   of load tests. Check the durable state and queued work after rollback.
+4. For one-time effects, quotas, seat limits, refresh rotation, and concurrent
+   role changes, verify the transaction boundary, retry contract, locking or
+   atomic preconditions, and duplicate suppression. Use deterministic local
+   coordination or parallel local requests instead of load tests. Check the
+   durable state and queued work after rollback.
 5. Review authentication logs, crash reports, tracing attributes, redirect
    targets, analytics, and error responses for accidental disclosure. Use
    synthetic markers. Retain enough nonsecret context to explain who made a

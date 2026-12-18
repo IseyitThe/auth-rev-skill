@@ -54,7 +54,7 @@ npx auth-rev@latest
    change. Press Enter to proceed. Removal also requires Y to confirm.
 
 ```text
-  AUTH REV   v0.4.0    1 / 3   Choose agents
+  AUTH REV   v0.5.0    1 / 3   Choose agents
 
   Search  Type to filter
   2 selected   2 detected   2 of 80
@@ -270,7 +270,8 @@ npx auth-rev@latest --all
 | `--update` | Update existing copies to the version of the installer you run. |
 | `--remove` | Remove the selected copies without an interactive confirmation. |
 | `--list` | Show all agent IDs and their project and user paths. |
-| `--print` | Print the skill and all five guides without installing them. |
+| `--print` | Print the skill and guides without installing them. |
+| `--guide NAME` | With `--print`, include only the named guide(s) (repeatable or comma-separated). |
 | `-h`, `--help` | Show command help. |
 
 For scripts and CI, specify `--agent`, `--all`, or `--dir` to skip the menu.
@@ -300,7 +301,7 @@ Omit `--agent codex` to open the menu.
 If you have a local npm archive, you can install from it offline.
 
 ```sh
-npx --offline --yes --package=/path/to/auth-rev-0.4.0.tgz auth-rev --agent codex
+npx --offline --yes --package=/path/to/auth-rev-0.5.0.tgz auth-rev --agent codex
 ```
 
 For manual installation, copy the entire [auth-rev folder](skills/auth-rev)
@@ -313,11 +314,12 @@ Print the instructions and attach the output to your prompt.
 
 ```sh
 node /path/to/auth-rev-skill/bin/auth-rev.mjs --print
+node /path/to/auth-rev-skill/bin/auth-rev.mjs --print --guide trace,identity
 ```
 
-If the agent has limited context, include the main instructions and only
-the guides relevant to your task. If it cannot read your repository,
-provide sanitized source excerpts and ask for a review and test plan.
+If the agent has limited context, pass `--guide` to include only the guides
+relevant to your task. If it cannot read your repository, provide sanitized
+source excerpts and ask for a review and test plan.
 
 ## Supported agents
 
@@ -426,8 +428,11 @@ npx skills add ./skills/auth-rev --list
 
 The tests use temporary project and home directories. They cover shared
 paths, existing installations, invalid arguments, custom directories, and
-plain-text output. The [CI workflow](.github/workflows/test.yml) runs on
-Windows and Linux and compares the installed package with the source files.
+plain-text output. A disposable benchmark fixture in [test/eval](test/eval/rubric.md)
+seeds five authentication and authorization defects plus two safe baseline
+controls so you can evaluate agents running Auth Rev. The
+[CI workflow](.github/workflows/test.yml) runs on Windows and Linux and
+compares the installed package with the source files.
 
 When adding an agent to [the path registry](bin/agents.json), supply its
 project directory, user directory, and display name in that order.
@@ -437,4 +442,4 @@ Keep both paths relative to their respective roots. Use
 
 ## License
 
-All rights reserved. This project has no open-source license.
+MIT License. See [LICENSE](LICENSE).

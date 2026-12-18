@@ -26,6 +26,13 @@ response code alone cannot show that the server enforced the rule.
 
 ## 2. Match client calls to server entry points
 
+In a large repository, inventory the registered entry points first before deep
+tracing. Locate route tables, global middleware, guard decorators, session or
+JWT verifiers, ORM or row-level security scopes, webhook verifiers, and worker
+registrations. Group routes only when they share the exact same auth chain, and
+prioritize authentication flows, admin actions, billing, exports, webhooks, and
+any unguarded or custom-guarded routes first.
+
 On the client, follow the user's action through the view model, state
 store, client library, and transport. Include session restoration at startup,
 background refresh, notification handlers, and account switching. Record
@@ -90,7 +97,11 @@ successful ownership check.
 **Browser and server-rendered applications.** Separate route redirects,
 server-rendered content, hydration data, background fetches, and direct
 server actions. Check the authorization of any data serialized into the
-initial page even when the UI hides it.
+initial page even when the UI hides it. Do not treat an edge middleware or
+reverse-proxy path matcher as the sole guard; verify that the route handler,
+server action, or data access layer enforces the policy directly and cannot
+be bypassed through path normalization, trailing slashes, internal headers,
+or direct action calls.
 
 **Mobile, desktop, and game clients.** Read project source for session
 restore, trusted OS storage, local preferences, deep links, IPC handlers,

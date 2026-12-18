@@ -36,12 +36,21 @@ exposure separately from a demonstrated violation.
   raw secrets. Never introduce a homegrown password algorithm.
 - Compare the public response, status, and follow-up behavior for seeded
   synthetic accounts. Respect intentional product disclosures. Test server
-  rate limits with a preloaded counter and controlled clock. Avoid generating
-  repeated real requests or locking actual users.
+  rate limits with a preloaded counter and controlled clock, and verify that
+  rate-limit keys do not trust spoofable `X-Forwarded-For` values from
+  untrusted callers. Avoid generating repeated real requests or locking actual
+  users.
 - Identify the lifecycle of verification links, password reset codes, recovery
   codes, and magic links. Check purpose, account, destination, expiry, delivery,
   storage, consumption, and invalidation on account changes. Build links from
-  the configured application origin. Keep codes out of analytics and logs.
+  the configured application origin rather than request `Host` or
+  `X-Forwarded-Host` headers. Compare secrets, reset codes, and CSRF tokens
+  using constant-time equality. Keep codes out of analytics and logs.
+- Check email or primary-identifier changes as sensitive transitions: require
+  reauthentication (or fresh assurance) and verification of the new address
+  before switching login or recovery destinations. Validate post-login and
+  post-logout `next` or `returnTo` targets against relative paths or an
+  explicit allowlist to prevent open redirects.
 - Verify that the change and consumption of a single-use proof succeed or
   fail together. Check the product's behavior for a second delivery, a new
   issuance, a canceled request, and an interrupted transaction.
@@ -122,9 +131,29 @@ handler and how the original local transaction is recovered.
 Use a local test provider to complete a normal sign-in. Compare that result
 with a canceled sign-in, an expired transaction, an unknown issuer, and a
 callback for another transaction. Verify the local account mapping before session
-issuance. For linking, identify how the current user proves control of the
-new identity and whether the provider subject already belongs elsewhere.
-Track issuer and subject together across providers.
+issuance. Never auto-link a social or SSO sign-in to an existing password
+account by email alone unless `email_verified` is trusted from that issuer and
+the existing account cannot be pre-registered by an unverified attacker
+(pre-account takeover). For linking, identify how the current user proves
+control of the new identity and whether the provider subject already belongs
+elsewhere. Track issuer and subject together across providers.
+
+### API keys, personal access tokens, and service credentials
+
+Treat long-lived API keys, personal access tokens (PATs), webhook signing
+secrets, and machine-to-machine credentials as first-class credentials with
+explicit lifecycles.
+
+- Store keys hashed (never plaintext) and expose only a non-secret prefix or
+  metadata after issuance. Compare presented secrets and HMAC signatures with
+  a constant-time function (`timingSafeEqual` or equivalent).
+- Bind every key to its owner, tenant, and minimal scopes. Check that a key
+  cannot reach actions or tenants outside its grant, and verify whether key
+  creation itself requires elevated assurance.
+- Trace expiration, rotation overlap windows, and revocation. When a user is
+  suspended, deleted, or removed from a workspace, verify that their PATs and
+  user-scoped API keys stop working for that workspace under the product's
+  policy. Keep service-account credentials separate from human sessions.
 
 ### SAML and enterprise provisioning
 

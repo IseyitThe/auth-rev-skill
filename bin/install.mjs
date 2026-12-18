@@ -13,32 +13,45 @@ const marker = '.auth-rev.json'
 const legacy = '780d88a7617ce257554480a7e0f80b7898fdf6fad6c18aaf38ea80c2465a3852'
 const stat = path => lstatSync(path, { throwIfNoEntry: false })
 
-// Include file names and reject links, unexpected directories, and non-regular files.
+// Include file names and reject links, empty/hidden directories, and non-regular files.
 function fingerprint(root) {
   const hash = createHash('sha256')
   const files = []
-  for (const entry of readdirSync(root, { withFileTypes: true })) {
-    if (entry.isDirectory() && ['agents', 'references'].includes(entry.name)) {
-      for (const child of readdirSync(join(root, entry.name))) files.push(entry.name + '/' + child)
-    } else if (entry.isFile() && entry.name === marker) {
-      continue
-    } else if (entry.isFile() && entry.name === 'SKILL.md') {
-      files.push(entry.name)
-    } else return null
+  const dirs = []
+  function walk(dir, prefix) {
+    let count = 0
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isSymbolicLink()) return false
+      if (!prefix && entry.isFile() && entry.name === marker) continue
+      if (entry.name.startsWith('.')) return false
+      const rel = prefix ? prefix + '/' + entry.name : entry.name
+      if (entry.isDirectory()) {
+        if (!walk(join(dir, entry.name), rel)) return false
+        dirs.push(rel)
+        count++
+      } else if (entry.isFile()) {
+        files.push(rel)
+        count++
+      } else return false
+    }
+    return count > 0
   }
+  if (!walk(root, '') || !files.includes('SKILL.md')) return null
   for (const file of files.sort()) {
     const path = join(root, file)
     const info = stat(path)
     if (!info?.isFile() || info.size > 1024 * 1024) return null
     hash.update(file + '\0' + readFileSync(path, 'utf8').replaceAll('\r\n', '\n') + '\0')
   }
-  return { hash: hash.digest('hex'), files }
+  dirs.sort((a, b) => b.split('/').length - a.split('/').length || b.localeCompare(a))
+  return { hash: hash.digest('hex'), files, dirs }
 }
 
-const bundled = fingerprint(source)
+export const bundled = fingerprint(source)
 if (!bundled) throw new Error('Invalid Auth Rev package contents.')
 
-export function inspect(root, relative = '') {
+export function inspect(root, relative = '', options = {}) {
+  const legacyHashes = options.legacyHashes ?? new Set([legacy])
   const path = join(root, relative, 'auth-rev')
   const blocked = reason => ({ path, state: 'protected', reason })
   try {
@@ -62,7 +75,7 @@ export function inspect(root, relative = '') {
     if (!contents) return blocked('unrecognized files or links')
     const record = join(path, marker)
     if (!stat(record)) {
-      if (contents.hash === legacy) return { path, state: 'installed', version: 'legacy', ...contents }
+      if (legacyHashes.has(contents.hash)) return { path, state: 'installed', version: 'legacy', ...contents }
       return blocked('unknown or modified copy')
     }
     const saved = JSON.parse(readFileSync(record, 'utf8'))
@@ -78,12 +91,12 @@ export function inspect(root, relative = '') {
 function removeCopy(folder, copy) {
   for (const file of copy.files) unlinkSync(join(folder, file))
   if (copy.version !== 'legacy') unlinkSync(join(folder, marker))
-  for (const child of ['agents', 'references']) rmdirSync(join(folder, child))
+  for (const child of copy.dirs) rmdirSync(join(folder, child))
   rmdirSync(folder)
 }
 
-export function applyAction(root, relative, action, preview) {
-  const copy = inspect(root, relative)
+export function applyAction(root, relative, action, preview, options = {}) {
+  const copy = inspect(root, relative, options)
   const { path, state } = copy
   if (state === 'protected') throw new Error(`Protected ${path} (${copy.reason}). No changes made.`)
   if (action === 'install' && state === 'installed') {
@@ -107,7 +120,7 @@ export function applyAction(root, relative, action, preview) {
   try {
     cpSync(source, next, { recursive: true, errorOnExist: true, force: false })
     writeFileSync(join(next, marker), JSON.stringify({ name: 'auth-rev', version, hash: bundled.hash }) + '\n', { flag: 'wx' })
-    const current = inspect(root, relative)
+    const current = inspect(root, relative, options)
     if (current.state !== state || current.hash !== copy.hash) throw new Error(`Destination changed: ${path}`)
     if (state === 'installed') renameSync(path, previous)
     try {

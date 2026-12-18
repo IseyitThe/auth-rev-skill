@@ -73,6 +73,10 @@ case to prevent an overly restrictive owner-only fix.
 - **Partial failure.** Use a failing test dependency at the relevant point.
   Verify rollback, safe retry behavior, and the absence of unintended
   credentials or events. Restore the dependency and confirm recovery.
+- **Concurrency and TOCTOU.** Fire two parallel local requests against a
+  single-use code, refresh token rotation, seat or quota limit, or a write
+  racing with role revocation. Verify that locking or atomic conditional writes
+  allow at most one authorized commit.
 - **Identity change.** Sign out and switch accounts in an isolated fixture.
   Check pending callbacks, offline updates, cache entries, live connections,
   and in-flight operations against the original and new account identities.
@@ -125,3 +129,30 @@ Finish with changes made, coverage gaps, and any decisions the owner must
 make. In review-only mode, label repairs as recommendations. Redact raw
 credentials and personal data. If no problem was demonstrated, say what
 was checked and what remains unknown.
+
+### Suggested report template
+
+Use this structure (in the user's language, defaulting to English) so findings,
+evidence, and coverage stay consistent across reviews:
+
+```markdown
+## Summary
+- Scope reviewed (paths/flows in scope, mode: fix or read-only)
+- Counts by severity and verification status
+
+## Coverage
+| Path or group | Actor & action | Evidence level | Outcome | Remaining gap |
+| --- | --- | --- | --- | --- |
+
+## Findings (highest impact first)
+### [Severity] Short title — Status (Reproduced / Source evidence / Verified fix)
+- **Operation & location:** `METHOD /path` (`file:line`)
+- **Affected users/resources:** ...
+- **Expected rule:** ...
+- **Observed behavior:** ...
+- **Fix (or recommendation):** ...
+- **Verification:** `<test command>` — before: ..., after: ...
+
+## Coverage gaps & owner decisions
+- Unverified external policies, deployment settings, or ambiguous product rules
+```

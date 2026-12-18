@@ -1,8 +1,8 @@
 {
   "name": "auth-rev",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "An agent skill for tracing authentication flows, testing server-side permissions, and fixing access control bugs.",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/IseyitThe/auth-rev-skill.git"
@@ -22,6 +22,7 @@
     "auth-rev": "bin/auth-rev.mjs"
   },
   "files": [
+    "LICENSE",
     "bin/auth-rev.mjs",
     "bin/detect.mjs",
     "bin/install.mjs",
@@ -35,6 +36,6 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test test/install.test.mjs"
+    "test": "node --test test/install.test.mjs test/eval/fixture.test.mjs"
   }
 }

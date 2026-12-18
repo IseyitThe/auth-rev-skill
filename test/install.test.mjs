@@ -8,7 +8,7 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { chooseInstallation } from '../bin/menu.mjs'
 import { detectAgents } from '../bin/detect.mjs'
-import { version } from '../bin/install.mjs'
+import { applyAction, bundled, inspect, version } from '../bin/install.mjs'
 
 const cli = fileURLToPath(new URL('../bin/auth-rev.mjs', import.meta.url))
 const skill = join('.agents', 'skills', 'auth-rev')
@@ -87,7 +87,7 @@ test('custom parent and mixed existing destinations respect local files', t => {
   assert.ok(existsSync(join(cwd, '.claude/skills/auth-rev/SKILL.md')))
 })
 
-test('print includes each linked guide and writes no files', t => {
+test('print includes each linked guide, supports --guide filtering, and writes no files', t => {
   const { cwd, run } = fixture(t)
   const result = run('--print')
   assert.equal(result.status, 0, result.stderr)
@@ -98,6 +98,14 @@ test('print includes each linked guide and writes no files', t => {
     assert.ok(entry.includes(`(references/${guide})`))
     assert.ok(result.stdout.includes(readFileSync(join(source, 'references', guide), 'utf8')))
   }
+  const filtered = run('--print', '--guide', 'trace,identity', '--guide', 'trace.md')
+  assert.equal(filtered.status, 0, filtered.stderr)
+  assert.ok(filtered.stdout.includes('## references/trace.md'))
+  assert.ok(filtered.stdout.includes('## references/identity.md'))
+  assert.ok(!filtered.stdout.includes('## references/access.md'))
+  assert.equal(filtered.stdout.match(/## references\/trace\.md/g).length, 1)
+  assert.equal(run('--guide', 'trace').status, 1)
+  assert.equal(run('--print', '--guide', 'unknown').status, 1)
   assert.deepEqual(readdirSync(cwd), [])
 })
 
@@ -199,6 +207,25 @@ test('detects commands and profiles without running agents or mistaking skill fo
   assert.deepEqual((await menu('\x15omp \r\r\r', detected, [cwd, home])).choice.agent, ['omp'])
 })
 
+test('detects macOS application bundles and Linux user binaries', t => {
+  const { cwd, home } = fixture(t)
+  const apps = join(cwd, 'Applications')
+  mkdirSync(join(apps, 'Antigravity.app'), { recursive: true })
+  mkdirSync(join(apps, 'Cursor.app'), { recursive: true })
+  mkdirSync(join(apps, 'Zed.app'), { recursive: true })
+  const macDetected = detectAgents(agents, home, { PATH: '' }, { platform: 'darwin', applications: [apps] })
+  assert.ok(macDetected.has('antigravity'))
+  assert.ok(macDetected.has('cursor'))
+  assert.ok(macDetected.has('zed'))
+
+  mkdirSync(join(home, '.local/bin'), { recursive: true })
+  const ompBin = join(home, '.local/bin/omp')
+  writeFileSync(ompBin, '#!/bin/sh\n')
+  chmodSync(ompBin, 0o755)
+  const linuxDetected = detectAgents(agents, home, { PATH: '' }, { platform: 'linux' })
+  assert.ok(linuxDetected.has('omp'))
+})
+
 test('menu actions target only eligible copies and require explicit removal confirmation', async t => {
   const { cwd, home, run } = fixture(t)
   assert.equal(run('-a', 'codex', '-g').status, 0)
@@ -217,10 +244,15 @@ test('upgrades an unmodified legacy copy, handles a repeat update and removes on
   assert.equal(run('-a', 'codex', '-g').status, 0)
   const record = join(cwd, skill, '.auth-rev.json')
   unlinkSync(record)
-  assert.equal(run('--update', '-a', 'codex', '--dry-run').status, 0)
+  // Without a matching legacy hash, a markerless copy is protected.
+  assert.equal(inspect(cwd, '.agents/skills').state, 'protected')
+  assert.equal(run('--update', '-a', 'codex').status, 1)
+  // When a markerless copy matches a legacy hash, it upgrades cleanly.
+  const legacyOptions = { legacyHashes: new Set([bundled.hash]) }
+  assert.equal(inspect(cwd, '.agents/skills', legacyOptions).version, 'legacy')
+  applyAction(cwd, '.agents/skills', 'update', true, legacyOptions)
   assert.ok(!existsSync(record))
-  const update = run('--update', '-a', 'codex')
-  assert.equal(update.status, 0, update.stderr)
+  applyAction(cwd, '.agents/skills', 'update', false, legacyOptions)
   assert.equal(JSON.parse(readFileSync(record)).version, version)
   assert.match(run('--update', '-a', 'codex').stdout, /up to date/)
   assert.equal(run('--remove', '-a', 'codex', '--dry-run').status, 0)
@@ -230,6 +262,16 @@ test('upgrades an unmodified legacy copy, handles a repeat update and removes on
   assert.ok(existsSync(join(home, skill, 'SKILL.md')))
   assert.equal(run('--update', '-a', 'codex').status, 0)
   assert.ok(!existsSync(join(cwd, skill)))
+})
+
+test('extra empty or hidden directories inside an installed copy protect it from modification', t => {
+  const { cwd, run } = fixture(t)
+  assert.equal(run('-a', 'codex').status, 0)
+  mkdirSync(join(cwd, skill, 'extra-empty-dir'))
+  assert.equal(inspect(cwd, '.agents/skills').state, 'protected')
+  assert.equal(run('--update', '-a', 'codex').status, 1)
+  assert.equal(run('--remove', '-a', 'codex').status, 1)
+  assert.ok(existsSync(join(cwd, skill, 'extra-empty-dir')))
 })
 
 test('modified, unrelated and linked directories survive updates and removal', t => {

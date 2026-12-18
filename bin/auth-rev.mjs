@@ -23,28 +23,30 @@ async function main() {
       detect: { type: 'boolean' },
       list: { type: 'boolean' },
       print: { type: 'boolean' },
+      guide: { type: 'string', multiple: true },
       help: { type: 'boolean', short: 'h' },
     },
   })
   if (args.help) return console.log(`Usage: auth-rev
        auth-rev [--update | --remove] [--agent ID ... | --all] [--global] [--dry-run]
        auth-rev [--update | --remove] --dir PATH [--dry-run]
-       auth-rev --detect | --list | --print | --help
+       auth-rev --detect | --list | --print [--guide NAME ...] | --help
 
 Run without arguments to manage Auth Rev. Detected agents start selected.
 Use --agent, --all, or --dir to skip the menu.
 
-  -a, --agent ID  Select an agent. Repeat the flag for each additional ID.
-      --all       Install in every supported directory for the chosen scope.
-  -g, --global    Install under your home directory.
-      --dir PATH  Use a custom skills directory. Auth Rev appends "auth-rev".
-      --dry-run   Preview destinations without writing files.
-      --detect    List agents detected on this computer.
-      --update    Refresh existing copies from this package.
-      --remove    Remove existing copies from the selected folders.
-      --list      Show agent IDs and their project and user directories.
-      --print     Print the skill and all five guides without installing.
-  -h, --help      Show this help.
+  -a, --agent ID    Select an agent. Repeat the flag for each additional ID.
+      --all         Install in every supported directory for the chosen scope.
+  -g, --global      Install under your home directory.
+      --dir PATH    Use a custom skills directory. Auth Rev appends "auth-rev".
+      --dry-run     Preview destinations without writing files.
+      --detect      List agents detected on this computer.
+      --update      Refresh existing copies from this package.
+      --remove      Remove existing copies from the selected folders.
+      --list        Show agent IDs and their project and user directories.
+      --print       Print the skill and guides without installing.
+      --guide NAME  With --print, include only the named guide(s) (repeatable or comma-separated).
+  -h, --help        Show this help.
 
 Updates and removals skip modified folders and links. Shared paths affect all readers.`)
   if (args.detect) {
@@ -58,10 +60,28 @@ Updates and removals skip modified folders and links. Shared paths affect all re
     for (const [id, [project, home]] of agents) console.log([id, project, home ?? '-'].join('\t'))
     return
   }
+  if (args.guide && !args.print) throw new Error('Use --guide together with --print.')
   if (args.print) {
+    const available = readdirSync(join(source, 'references')).filter(file => file.endsWith('.md')).sort()
+    let selected = available
+    if (args.guide) {
+      const requested = args.guide.flatMap(value => value.split(',')).map(value => value.trim()).filter(Boolean)
+      if (!requested.length) throw new Error('Give --guide at least one guide name.')
+      const byName = new Map(available.map(file => [file.replace(/\.md$/, ''), file]))
+      const seen = new Set()
+      selected = []
+      for (const name of requested) {
+        const file = byName.get(name.replace(/\.md$/, ''))
+        if (!file) throw new Error(`Unknown guide "${name}". Available: ${[...byName.keys()].join(', ')}.`)
+        if (!seen.has(file)) {
+          seen.add(file)
+          selected.push(file)
+        }
+      }
+    }
     console.log(readFileSync(join(source, 'SKILL.md'), 'utf8'))
-    for (const file of readdirSync(join(source, 'references')).sort()) {
-      if (file.endsWith('.md')) console.log(`\n---\n\n## references/${file}\n\n` + readFileSync(join(source, 'references', file), 'utf8'))
+    for (const file of selected) {
+      console.log(`\n---\n\n## references/${file}\n\n` + readFileSync(join(source, 'references', file), 'utf8'))
     }
     return
   }

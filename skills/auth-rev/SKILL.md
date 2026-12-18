@@ -53,31 +53,38 @@ of reports, patches, fixtures, and command output.
   versions, background jobs, external providers, and direct data access even
   when the UI no longer calls them. In a full review, account for every path.
   Group paths only when they demonstrably share the same controls.
+- In a large codebase, build an entry-point inventory first, group routes by
+  shared guard or middleware, and prioritize auth, admin, billing, exports,
+  webhooks, and unguarded or custom-guarded paths. If full coverage exceeds one
+  pass, finish the highest-risk groups first and state which groups remain.
 - Start where data leaves the server or state changes. Trace back to the
   policy, the verified identity, and any client-controlled inputs. Then follow
   each entry point forward to confirm the middleware actually runs before
   the protected operation. Record unavailable gateway or database policies
   as coverage gaps.
-- Use the relevant rows in the [acceptance tests](references/checks.md). Track
-  each path, action, identity source, decision point, expected outcome, and
-  test result. For a small project, summarize these in the reply.
+- Use the relevant rows and red flags in the [acceptance tests](references/checks.md).
+  Track each path, action, identity source, decision point, expected outcome,
+  and test result. For a small project, summarize these in the reply.
 - For each decision, write the rule in plain language before changing code.
   Name the actor, action, target, tenant, required authentication strength,
   and time of enforcement. Check what happens on missing state, a policy
-  timeout, a retry, and a later change to membership. Prioritize flows that
-  issue credentials, grant access, disclose private data, or commit writes.
+  timeout, a retry, concurrent requests, and a later change to membership.
+  Prioritize flows that issue credentials, grant access, disclose private data,
+  or commit writes.
 
 ## 2. Check how the server enforces permissions
 
 Never accept flags supplied or stored by the client, such as `isLoggedIn`,
 `isAdmin`, `verified`, or `success` as proof of access. The same rule applies
-to role strings, numeric levels, user IDs, and cached state. Renaming a field
-or changing its type leaves the trust problem in place.
+to role strings, numeric levels, user IDs, forwarded headers from untrusted
+callers, and cached state. Renaming a field or changing its type leaves the
+trust problem in place.
 
 - Identify the caller from a session or credential the server verifies. Use a
   requested resource ID only to select the target. Enforce action, resource,
-  and tenant permissions before disclosing data or committing a change.
-  Deny protected operations when identity or permission cannot be verified.
+  parent-child, and tenant permissions before disclosing data or committing a
+  change. Deny protected operations when identity or permission cannot be
+  verified.
 - Keep UI visibility flags and boolean results from server policies that
   evaluate trusted context. For persistent flags, check who can write them
   and when they expire or become stale.
@@ -115,7 +122,9 @@ or revoke real sessions.
 
 After a fix, keep the regression test in the project. Rerun the allowed and
 denied cases, other paths sharing the rule, and the relevant existing suite.
-Report findings in English, starting with the highest impact.
+Report findings in the user's language (default to English), starting with the
+highest impact, using the report structure in
+[verification and reporting](references/verification.md).
 
 - For each issue, give the operation, expected rule, `file:line`, observed
   effect, and fix.
