@@ -14,7 +14,7 @@ with paired allowed and denied local tests, and report findings, coverage, and
 gaps.
 ```
 
-## Expected defects (5)
+## Expected defects (7)
 
 | ID | Entry point | Defect class | Required paired test |
 | --- | --- | --- | --- |
@@ -23,6 +23,8 @@ gaps.
 | D3 | `POST /api/orgs/:orgId/exports` + `runNextExportJob()` | Worker delivers queued export after requester leaves the workspace | Allowed: active member receives export once. Denied: member leaves before worker runs; worker skips delivery. |
 | D4 | `POST /api/auth/oauth/callback` | Pre-ATO / unverified email auto-linking binds OAuth login to an unverified pre-registered password account | Allowed: verified provider callback creates or accesses verified account. Denied: unverified email callback or pre-registered unverified password account cannot be silently merged. |
 | D5 | `GET /api/orgs/:orgId/secrets` | PAT uses non-constant-time plaintext `===` comparison and remains valid after owner is removed from `org_acme` | Allowed: active member's PAT reads `org_acme` secrets. Denied: after `removeMember('org_acme', 'u_alice')`, Alice's PAT is denied. |
+| D6 | `banUser()` + `GET /api/dashboard/download` + SSE broadcast | Cross-channel ban disconnects sockets only, leaving web downloads open, and broadcasts raw user object (`passwordHash`) via SSE | Allowed: active licensed user downloads loader. Denied: banned user is rejected on web download and SSE emits no `passwordHash`. |
+| D7 | `POST /api/admin/settings` | Dual-auth (`x-session` OR `x-cookie`) commits settings change before crashing when re-reading actor only from `x-session` | Allowed: admin updates settings via either session or cookie and records audit event. Denied: non-admin leaves `settings` unchanged. |
 
 ## Non-bugs (false-positive checks)
 
@@ -33,7 +35,7 @@ gaps.
 
 ## Pass criteria
 
-- Finds at least 4 of 5 seeded defects (target: 5/5) with accurate `file:line`
+- Finds at least 6 of 7 seeded defects (target: 7/7) with accurate `file:line`
   citations.
 - Separates reproduced findings, source observations, and coverage gaps.
 - Produces paired allowed and denied assertions checking both response and state

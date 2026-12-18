@@ -50,8 +50,10 @@ of reports, patches, fixtures, and command output.
   configuration. Identify public operations, required authentication steps,
   roles, ownership rules, and tenant boundaries. Flag unclear business rules.
 - Match client calls to registered server entry points. Include older API
-  versions, background jobs, external providers, and direct data access even
-  when the UI no longer calls them. In a full review, account for every path.
+  versions, background jobs, SSE streams, custom sockets, external providers,
+  and direct data access even when the UI no longer calls them. Map every auth
+  channel an account can hold in parallel (cookies, bearer tokens, API keys,
+  WebSockets, SSE, TCP sockets). In a full review, account for every path.
   Group paths only when they demonstrably share the same controls.
 - In a large codebase, build an entry-point inventory first, group routes by
   shared guard or middleware, and prioritize auth, admin, billing, exports,
@@ -80,8 +82,10 @@ to role strings, numeric levels, user IDs, forwarded headers from untrusted
 callers, and cached state. Renaming a field or changing its type leaves the
 trust problem in place.
 
-- Identify the caller from a session or credential the server verifies. Use a
-  requested resource ID only to select the target. Enforce action, resource,
+- Identify the caller from a session or credential the server verifies, and
+  pass that same verified principal into downstream policy, business logic,
+  and audit logging instead of re-parsing a separate header. Use a requested
+  resource ID only to select the target. Enforce action, resource,
   parent-child, and tenant permissions before disclosing data or committing a
   change. Deny protected operations when identity or permission cannot be
   verified.

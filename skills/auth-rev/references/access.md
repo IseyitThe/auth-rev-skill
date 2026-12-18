@@ -43,6 +43,10 @@ another workspace. Neither ownership nor a broad role is a universal rule.
 - For multi-object operations, specify whether the whole operation fails or
   only authorized rows are processed. Assert the contract for every row and
   for any resulting notification or export.
+- Pass the single verified principal object from authentication into policy
+  checks, business logic, and audit logging. Never authenticate via dual auth
+  (`Cookie || Bearer`) and then re-parse only one transport header inside the
+  handler, which can fail after a write or attribute actions inaccurately.
 - When acting on behalf of another user, preserve the initiating actor,
   effective subject, reason, tenant, authorized scope, and expiry. Ensure
   the change is attributable without recording credentials.
@@ -51,11 +55,11 @@ another workspace. Neither ownership nor a broad role is a universal rule.
 
 | Boundary | What to read | What to verify in isolation |
 | --- | --- | --- |
-| Browser and gateway | Cookie rules, CSRF protection, permitted origins, proxy identity contract, path/method normalization, service middleware | A legitimate browser flow works. A missing required session or CSRF proof leaves state unchanged. Untrusted clients cannot spoof `X-Forwarded-User`, `X-Forwarded-For`, or `X-Forwarded-Host`. CORS configuration alone cannot authorize an operation. |
-| HTTP routes and server actions | Mounted route groups, policy order, body binding, method overrides (`HEAD`, `X-HTTP-Method-Override`), redirects, and response serialization | The intended server middleware and handler/data-layer checks run before rendering private content or committing an action, including error handlers, alternate path encodings, and direct server action calls. |
+| Browser and gateway | Cookie rules, CSRF protection, dual-auth (`Cookie` + `Bearer`) consistency, permitted origins, proxy identity/proto contract, path/method normalization, service middleware | A legitimate browser flow works. A missing required session or CSRF proof leaves state unchanged. Untrusted clients cannot spoof `X-Forwarded-User`, `X-Forwarded-For`, `X-Forwarded-Host`, or `X-Forwarded-Proto`. CORS configuration alone cannot authorize an operation. |
+| HTTP routes and server actions | Mounted route groups, policy order, body size bounds, body binding, method overrides (`HEAD`, `X-HTTP-Method-Override`), redirects, and response serialization | The intended server middleware and handler/data-layer checks run before rendering private content or committing an action, including error handlers, alternate path encodings, and direct server action calls. |
 | GraphQL and RPC | Resolver context, nested fields, batching loaders, interceptors, streams | Field-level rules survive nested reads and the cache stays scoped to the caller. Streaming messages retain the correct actor. |
 | Database and object storage | Query scopes, row policies, connection roles, storage rules, and signed grants | Test with the ordinary app role and separate users. Scope storage access to the intended object, operation, and lifetime. |
-| Real-time applications and games | Connection identity, room membership, server event handlers, reconnect, presence, and outbound fan-out | The server authorizes individual actions. A revoked member stops receiving protected updates and cannot continue protected operations. |
+| Real-time apps, SSE, and custom sockets | Connection identity, room/role membership, SSE stream lifecycle and DTO serialization, custom handshake crypto, pre-auth packet allowlist/timeouts, frame direction/sequence AAD, server event handlers, reconnect, and fan-out | The server authorizes individual actions and rechecks role/ban/token version on long-lived SSE or socket streams. Broadcasts never serialize raw domain objects containing password hashes or secrets. Custom encrypted channels separate C2S/S2C keys or sequence AAD to prevent replay/reflection and validate handshake key sizes in constant time. |
 | Internal services | Service credentials, forwarded user context, destination selection, and retry behavior | The service authenticates the caller and grants only the allowed action on behalf of the intended subject. |
 | External APIs and webhooks | Provider verification, configured destination, target account, event lifecycle, and deduplication | Synthetic valid events apply once. Invalid or unrelated events cause no protected effect. A timeout never becomes implicit approval. |
 | Local IPC and extensions | Calling principal, process privileges, message schema, and permitted operations | A test caller can request only the explicitly permitted operations and resources. |

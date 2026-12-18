@@ -54,7 +54,7 @@ npx auth-rev@latest
    change. Press Enter to proceed. Removal also requires Y to confirm.
 
 ```text
-  AUTH REV   v0.5.0    1 / 3   Choose agents
+  AUTH REV   v0.6.0    1 / 3   Choose agents
 
   Search  Type to filter
   2 selected   2 detected   2 of 80
@@ -175,8 +175,8 @@ your question.
 | Guide | Questions it helps answer |
 | --- | --- |
 | [Trace a request](skills/auth-rev/references/trace.md) | Which component supplies each field? Which middleware runs before the protected operation? What can a browser, desktop, mobile, or offline client establish? |
-| [Accounts and credentials](skills/auth-rev/references/identity.md) | When do registration, invitations, recovery, MFA, or passkeys grant access? How do sessions, JWTs, OAuth, OpenID Connect, and SAML fit together? |
-| [Permissions across services](skills/auth-rev/references/access.md) | Do ownership, role, and tenant rules hold across REST, GraphQL, WebSockets, storage, webhooks, caches, and workers? |
+| [Accounts and credentials](skills/auth-rev/references/identity.md) | When do registration, invitations, recovery, MFA, passkeys, API keys, or HWID/license bindings grant access? How do cross-channel revocations, dual-auth, JWTs, OAuth, OIDC, and SAML fit together? |
+| [Permissions across services](skills/auth-rev/references/access.md) | Do ownership, role, and tenant rules hold across REST, GraphQL, WebSockets, SSE streams, custom TCP sockets, storage, webhooks, caches, and workers? |
 | [Acceptance tests](skills/auth-rev/references/checks.md) | Which allowed and denied cases should the project cover? What should each test assert? |
 | [Verification and reporting](skills/auth-rev/references/verification.md) | Did the test reach the intended control? What changed after the fix? What remains unverified? |
 
@@ -301,7 +301,7 @@ Omit `--agent codex` to open the menu.
 If you have a local npm archive, you can install from it offline.
 
 ```sh
-npx --offline --yes --package=/path/to/auth-rev-0.5.0.tgz auth-rev --agent codex
+npx --offline --yes --package=/path/to/auth-rev-0.6.0.tgz auth-rev --agent codex
 ```
 
 For manual installation, copy the entire [auth-rev folder](skills/auth-rev)
@@ -429,7 +429,7 @@ npx skills add ./skills/auth-rev --list
 The tests use temporary project and home directories. They cover shared
 paths, existing installations, invalid arguments, custom directories, and
 plain-text output. A disposable benchmark fixture in [test/eval](test/eval/rubric.md)
-seeds five authentication and authorization defects plus two safe baseline
+seeds seven authentication and authorization defects plus two safe baseline
 controls so you can evaluate agents running Auth Rev. The
 [CI workflow](.github/workflows/test.yml) runs on Windows and Linux and
 compares the installed package with the source files.

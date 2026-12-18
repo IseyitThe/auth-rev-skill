@@ -66,6 +66,11 @@ case to prevent an overly restrictive owner-only fix.
 - **Revocation.** Keep the request and local display fixed. Revoke the
   fixture's grant through the local domain operation. Observe the next read,
   mutation, refresh, and delivery where relevant.
+- **Cross-channel parity.** For accounts that hold multiple parallel channels
+  (cookie, Bearer JWT, SSE/WebSocket stream, custom TCP socket, PAT/API key),
+  trigger `ban`, `demote`, `delete`, `password change`, and `expiry`, and
+  assert that every affected channel denies subsequent operations and drops
+  active streams.
 - **Single use.** Use two local consumers with a controlled scheduler or
   transaction fixture. Assert the permitted number of committed transitions
   and downstream events. A retry may return an earlier successful result

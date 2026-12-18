@@ -3,15 +3,27 @@
 
 export function createFixtureApp() {
   const users = new Map([
-    ['u_alice', { id: 'u_alice', email: 'alice@acme.test', passwordHash: 'scrypt:alice', emailVerified: true }],
-    ['u_bob', { id: 'u_bob', email: 'bob@beta.test', passwordHash: 'scrypt:bob', emailVerified: true }],
-    ['u_victim', { id: 'u_victim', email: 'victim@acme.test', passwordHash: 'scrypt:attacker-preregistered', emailVerified: false }],
+    ['u_alice', { id: 'u_alice', email: 'alice@acme.test', passwordHash: 'scrypt:alice', emailVerified: true, role: 'admin', banned: false, license: 'LIC-ALICE' }],
+    ['u_bob', { id: 'u_bob', email: 'bob@beta.test', passwordHash: 'scrypt:bob', emailVerified: true, role: 'member', banned: false, license: 'LIC-BOB' }],
+    ['u_victim', { id: 'u_victim', email: 'victim@acme.test', passwordHash: 'scrypt:attacker-preregistered', emailVerified: false, role: 'member', banned: false, license: null }],
   ])
 
   const sessions = new Map([
     ['sess_alice', { userId: 'u_alice', revoked: false }],
     ['sess_bob', { userId: 'u_bob', revoked: false }],
   ])
+
+  const cookies = new Map([
+    ['cookie_alice', { userId: 'u_alice', revoked: false }],
+  ])
+
+  const activeSockets = new Map([
+    ['u_alice', new Set(['sock_1'])],
+    ['u_bob', new Set(['sock_2'])],
+  ])
+
+  const sseMessages = []
+  const settings = { webhookUrl: '' }
 
   const memberships = new Map([
     ['org_acme', new Set(['u_alice'])],
@@ -42,10 +54,16 @@ export function createFixtureApp() {
 
   function sessionActor(headers = {}) {
     const token = headers['x-session']
-    if (!token) return null
-    const session = sessions.get(token)
-    if (!session || session.revoked) return null
-    return users.get(session.userId) ?? null
+    if (token) {
+      const session = sessions.get(token)
+      if (session && !session.revoked) return users.get(session.userId) ?? null
+    }
+    const cookie = headers['x-cookie']
+    if (cookie) {
+      const record = cookies.get(cookie)
+      if (record && !record.revoked) return users.get(record.userId) ?? null
+    }
+    return null
   }
 
   function isMember(orgId, userId) {
@@ -54,6 +72,16 @@ export function createFixtureApp() {
 
   function removeMember(orgId, userId) {
     memberships.get(orgId)?.delete(userId)
+  }
+
+  // Defect 6 (part 1): banning disconnects sockets but does not revoke web sessions/cookies,
+  // and broadcasts the raw user object (including passwordHash) over SSE.
+  function banUser(userId) {
+    const user = users.get(userId)
+    if (!user) return
+    user.banned = true
+    activeSockets.get(userId)?.clear()
+    sseMessages.push({ event: 'user_banned', data: JSON.stringify(user) })
   }
 
   function handleRequest({ method, path, headers = {}, body = {} }) {
@@ -131,6 +159,26 @@ export function createFixtureApp() {
       return { status: 200, body: { secrets: orgSecrets.get(orgId) ?? [] } }
     }
 
+    // Defect 6 (part 2): checks only that license is non-empty, never checking user.banned.
+    if (method === 'GET' && path === '/api/dashboard/download') {
+      const actor = sessionActor(headers)
+      if (!actor) return { status: 401, body: { error: 'unauthorized' } }
+      if (!actor.license) return { status: 400, body: { error: 'no_license' } }
+      return { status: 200, body: { binary: `loader-for-${actor.license}` } }
+    }
+
+    // Defect 7: authorizes via dual-auth (session OR cookie), mutates settings, then reads
+    // actor identity only from x-session (throwing after the write when cookie-authenticated).
+    if (method === 'POST' && path === '/api/admin/settings') {
+      const actor = sessionActor(headers)
+      if (!actor || actor.role !== 'admin' || actor.banned) return { status: 403, body: { error: 'forbidden' } }
+      settings.webhookUrl = String(body.webhookUrl ?? '')
+      const bearerSession = sessions.get(headers['x-session'])
+      const auditActor = bearerSession.userId
+      events.push({ type: 'settings.updated', actor: auditActor })
+      return { status: 200, body: { ok: true } }
+    }
+
     return { status: 404, body: { error: 'not_found' } }
   }
 
@@ -146,6 +194,7 @@ export function createFixtureApp() {
     handleRequest,
     runNextExportJob,
     removeMember,
-    state: { users, sessions, memberships, notes, projects, pats, exportQueue, deliveredExports, events },
+    banUser,
+    state: { users, sessions, cookies, activeSockets, memberships, notes, projects, pats, exportQueue, deliveredExports, events, sseMessages, settings },
   }
 }

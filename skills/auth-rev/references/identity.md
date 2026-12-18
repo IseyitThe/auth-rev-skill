@@ -36,9 +36,11 @@ exposure separately from a demonstrated violation.
   raw secrets. Never introduce a homegrown password algorithm.
 - Compare the public response, status, and follow-up behavior for seeded
   synthetic accounts. Respect intentional product disclosures. Test server
-  rate limits with a preloaded counter and controlled clock, and verify that
-  rate-limit keys do not trust spoofable `X-Forwarded-For` values from
-  untrusted callers. Avoid generating repeated real requests or locking actual
+  rate limits with a preloaded counter and controlled clock. Verify both
+  per-account and per-IP limits, confirm that rate-limit keys neither trust
+  spoofable `X-Forwarded-For` headers nor collapse every user behind a reverse
+  proxy onto `127.0.0.1`, and check that public auth endpoints enforce bounded
+  request body sizes. Avoid generating repeated real requests or locking actual
   users.
 - Identify the lifecycle of verification links, password reset codes, recovery
   codes, and magic links. Check purpose, account, destination, expiry, delivery,
@@ -93,15 +95,27 @@ renewal condition, and revocation signal. Use symbolic names for values.
   refresh, background polling, or reconnect changes the intended timeout.
 - Distinguish clearing a local cookie, invalidating server state, ending an
   upstream identity provider session, and terminating outstanding bearer
-  tokens. Record the longest observed residual access window and its source.
+  tokens. Build a **cross-channel revocation matrix** across every transport
+  the product uses (HTTP cookies, JWTs, WebSockets, SSE streams, custom TCP
+  sockets, and PATs/API keys): verify that `ban`, `suspend`, `demote`,
+  `delete`, `password change`, `entitlement expiry`, and `logout` revoke every
+  applicable channel and block new logins or downloads. Record the longest
+  observed residual access window and its source.
+- Watch for **dual-auth (Cookie + Bearer JWT)** pitfalls. Returning a long-lived
+  JWT in JSON and storing it in `localStorage` defeats `HttpOnly` cookie
+  protection whenever XSS or missing CSP exists. Accepting cookie auth on
+  mutating endpoints without CSRF protection while assuming Bearer-only callers
+  leaves writes exposed, and re-parsing only the `Authorization` header inside
+  handlers after cookie authentication causes crashes or partial writes.
 - When refresh tokens rotate, check whether a successful exchange retires
   the old credential and how the implementation handles legitimate retries,
   family revocation, and transaction failures. For OAuth public clients,
   review rotation or sender constraints against the applicable profile.
 - Review browser cookie host, domain, path, transport, script access, and
-  cross-site behavior. Check logout and deletion using the actual cookie
-  scope. Test CSRF defenses on cookie-authenticated state changes, including
-  account linking and settings updates.
+  cross-site behavior. Do not derive the `Secure` flag from untrusted
+  `X-Forwarded-Proto` or `Forwarded` headers. Check logout and deletion using
+  the actual cookie scope. Test CSRF defenses on cookie-authenticated state
+  changes, including account linking and settings updates.
 
 ## Token validation and federation
 
@@ -154,6 +168,35 @@ explicit lifecycles.
   suspended, deleted, or removed from a workspace, verify that their PATs and
   user-scoped API keys stop working for that workspace under the product's
   policy. Keep service-account credentials separate from human sessions.
+
+### Key management, fail-closed config, and signed session blobs
+
+- Fail closed when configured production signing keys, encryption secrets, or
+  pinned public keys are missing or malformed. Never silently fall back to
+  working-directory files in release builds, and never silently regenerate and
+  overwrite an existing secret file on malformed configuration.
+- Separate signing, encryption, and per-purpose keys with a proper domain-separated
+  KDF (such as HKDF) rather than reusing one raw secret across subsystems.
+- Validate the length and character set of client-supplied fields (such as
+  nonces or client versions) before embedding them in server-signed session
+  blobs to avoid signing oracles. Parse signed payloads with a real structured
+  parser rather than `indexOf` or regex lookups that break under field
+  reordering or obfuscation.
+
+### License keys, hardware binding (HWID), and client attestation
+
+- Treat HWID fields and client-reported runtime flags (`debuggerAttached`,
+  `agentPresent`, `loaderVersion`) as spoofable signals, never as sole account
+  identity.
+- When fuzzy HWID matching tolerates missing optional fields (such as disk or
+  BIOS serials), never let an incoming record with blank fields overwrite a
+  stronger stored binding and permanently weaken future checks.
+- Synchronize first-time device binding, concurrent-session admission, and
+  session registration under one atomic lock per account so parallel logins
+  cannot both pass the cap or bind competing devices.
+- Gate binary/payload downloads and post-auth RPCs on active entitlement
+  (`!banned && !expired`) and completed attestation where required, not merely
+  on whether a license string is non-empty.
 
 ### SAML and enterprise provisioning
 

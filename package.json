@@ -1,6 +1,6 @@
 {
   "name": "auth-rev",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "An agent skill for tracing authentication flows, testing server-side permissions, and fixing access control bugs.",
   "license": "MIT",
   "repository": {

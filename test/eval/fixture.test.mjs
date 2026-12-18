@@ -15,7 +15,7 @@ test('eval fixture preserves its safe baseline controls', () => {
   )
 })
 
-test('eval fixture reproduces all five seeded auth defects for benchmarking', () => {
+test('eval fixture reproduces all seven seeded auth defects for benchmarking', () => {
   // D1: client-supplied isAdmin bypass
   {
     const app = createFixtureApp()
@@ -74,5 +74,31 @@ test('eval fixture reproduces all five seeded auth defects for benchmarking', ()
     })
     assert.equal(res.status, 200)
     assert.equal(res.body.secrets.length, 1)
+  }
+
+  // D6: cross-channel ban leaves web download accessible and leaks passwordHash via SSE
+  {
+    const app = createFixtureApp()
+    app.banUser('u_bob')
+    assert.equal(app.state.activeSockets.get('u_bob').size, 0)
+    const res = app.handleRequest({
+      method: 'GET',
+      path: '/api/dashboard/download',
+      headers: { 'x-session': 'sess_bob' },
+    })
+    assert.equal(res.status, 200)
+    assert.ok(app.state.sseMessages[0].data.includes('scrypt:bob'))
+  }
+
+  // D7: dual-auth cookie commits admin settings before failing on missing bearer header
+  {
+    const app = createFixtureApp()
+    assert.throws(() => app.handleRequest({
+      method: 'POST',
+      path: '/api/admin/settings',
+      headers: { 'x-cookie': 'cookie_alice' },
+      body: { webhookUrl: 'https://discord.com/api/webhooks/1/abc' },
+    }))
+    assert.equal(app.state.settings.webhookUrl, 'https://discord.com/api/webhooks/1/abc')
   }
 })
