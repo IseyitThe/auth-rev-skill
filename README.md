@@ -54,7 +54,7 @@ npx auth-rev@latest
    change. Press Enter to proceed. Removal also requires Y to confirm.
 
 ```text
-  AUTH REV   v0.6.0    1 / 3   Choose agents
+  AUTH REV   v0.7.0    1 / 3   Choose agents
 
   Search  Type to filter
   2 selected   2 detected   2 of 80
@@ -168,10 +168,11 @@ out of the request.
 
 ## Review guides
 
-The [skill instructions](skills/auth-rev/SKILL.md) link to six guides.
+The [skill instructions](skills/auth-rev/SKILL.md) link to seven guides.
 A full web or API review uses the first five; desktop, game, mobile, loader,
-or Electron clients also use the client protection guide. A focused review uses
-only the sections relevant to your question.
+or Electron clients also use the client protection guide, and projects with
+asymmetric keys or custom encrypted sockets use the cryptography guide. A
+focused review uses only the sections relevant to your question.
 
 | Guide | Questions it helps answer |
 | --- | --- |
@@ -180,7 +181,8 @@ only the sections relevant to your question.
 | [Permissions across services](skills/auth-rev/references/access.md) | Do ownership, role, and tenant rules hold across REST, GraphQL, WebSockets, SSE streams, custom TCP sockets, storage, webhooks, caches, and workers? |
 | [Acceptance tests](skills/auth-rev/references/checks.md) | Which allowed and denied cases should the project cover? What should each test assert? |
 | [Verification and reporting](skills/auth-rev/references/verification.md) | Did the test reach the intended control? What changed after the fix? What remains unverified? |
-| [Client protection](skills/auth-rev/references/client-protection.md) | How should anti-debug, anti-attach, hardware/runtime attestation, pinned trust roots, memory hygiene, and behavioral risk scoring be reviewed without mistaking them for server auth? |
+| [Client protection](skills/auth-rev/references/client-protection.md) | Which logic should move server-side first, and how should anti-debug, anti-attach, attestation, pinned trust roots, memory hygiene, and behavioral risk scoring be reviewed? |
+| [Cryptography and socket flows](skills/auth-rev/references/crypto-protocols.md) | Are public/private keys separated and pinned properly? Do custom socket handshakes enforce PFS, full transcript signing, AEAD direction separation, sequence AAD, and nonce uniqueness? |
 
 ### Focused prompts
 
@@ -303,7 +305,7 @@ Omit `--agent codex` to open the menu.
 If you have a local npm archive, you can install from it offline.
 
 ```sh
-npx --offline --yes --package=/path/to/auth-rev-0.6.0.tgz auth-rev --agent codex
+npx --offline --yes --package=/path/to/auth-rev-0.7.0.tgz auth-rev --agent codex
 ```
 
 For manual installation, copy the entire [auth-rev folder](skills/auth-rev)
@@ -431,8 +433,8 @@ npx skills add ./skills/auth-rev --list
 The tests use temporary project and home directories. They cover shared
 paths, existing installations, invalid arguments, custom directories, and
 plain-text output. A disposable benchmark fixture in [test/eval](test/eval/rubric.md)
-seeds seven authentication and authorization defects plus two safe baseline
-controls so you can evaluate agents running Auth Rev. The
+seeds eight authentication, authorization, and socket-crypto defects plus two
+safe baseline controls so you can evaluate agents running Auth Rev. The
 [CI workflow](.github/workflows/test.yml) runs on Windows and Linux and
 compares the installed package with the source files.
 

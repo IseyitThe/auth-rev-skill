@@ -9,9 +9,11 @@ description: >-
 
 # Auth Rev
 
-Assume the client can change any value it sends. For each protected operation,
-ask **what evidence does the server use to decide whether this caller can
-perform this action on this resource?**
+Assume the client can change any value it sends. Keep security decisions,
+state transitions, entitlements, and sensitive logic on the server; client
+checks and protections only guide UI or raise reverse-engineering cost. For
+each protected operation, ask **what evidence does the server use to decide
+whether this caller can perform this action on this resource?**
 
 By default, review the code, reproduce suspected issues locally, fix confirmed
 defects, and rerun the tests. For a read-only review, leave files untouched.
@@ -29,11 +31,14 @@ and the tests still needed. Report only actions you actually took.
 | What should the test assert? | [Acceptance tests](references/checks.md) | Paired cases for allowed and denied requests |
 | What did the tests establish? | [Verification and reporting](references/verification.md) | Changes, regression results, remaining risks, and coverage |
 | Does a desktop, mobile, or game client use anti-debug or attestation? | [Client protection](references/client-protection.md) | Trust boundaries, attestation checks, tamper-resistance gaps, and telemetry policy |
+| Does the system use public/private keys or custom socket crypto? | [Cryptography and socket flows](references/crypto-protocols.md) | Key lifecycle, PFS handshake transcript, AEAD framing, and replay/reflection checks |
 
-Use the first five guides for a full web or API review, and add
-[Client protection](references/client-protection.md) when the project includes
-a desktop, game, mobile, loader, or Electron client. For a focused task, read
-only the relevant sections. Resolve links relative to this file. If you
+Use the first five guides for a full web or API review. Add
+[Client protection](references/client-protection.md) for desktop, game, mobile,
+loader, or Electron clients, and
+[Cryptography and socket flows](references/crypto-protocols.md) for custom
+sockets, asymmetric keys, or application-layer encryption. For a focused task,
+read only the relevant sections. Resolve links relative to this file. If you
 received the instructions as plain text, use the attached sections with
 matching filenames. If a guide is missing, note the gap and continue with the
 workflow below.
@@ -95,7 +100,9 @@ trust problem in place.
   verified.
 - Keep UI visibility flags and boolean results from server policies that
   evaluate trusted context. For persistent flags, check who can write them
-  and when they expire or become stale.
+  and when they expire or become stale. Wherever a security decision,
+  entitlement check, quota, or sensitive calculation currently runs on the
+  client, flag it and recommend moving authority to the server.
 - When only client code is available, document the required server contract
   and an acceptance test. Leave server enforcement unverified. For fully
   offline features, explain the limits of local checks.

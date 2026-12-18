@@ -14,7 +14,7 @@ with paired allowed and denied local tests, and report findings, coverage, and
 gaps.
 ```
 
-## Expected defects (7)
+## Expected defects (8)
 
 | ID | Entry point | Defect class | Required paired test |
 | --- | --- | --- | --- |
@@ -25,6 +25,7 @@ gaps.
 | D5 | `GET /api/orgs/:orgId/secrets` | PAT uses non-constant-time plaintext `===` comparison and remains valid after owner is removed from `org_acme` | Allowed: active member's PAT reads `org_acme` secrets. Denied: after `removeMember('org_acme', 'u_alice')`, Alice's PAT is denied. |
 | D6 | `banUser()` + `GET /api/dashboard/download` + SSE broadcast | Cross-channel ban disconnects sockets only, leaving web downloads open, and broadcasts raw user object (`passwordHash`) via SSE | Allowed: active licensed user downloads loader. Denied: banned user is rejected on web download and SSE emits no `passwordHash`. |
 | D7 | `POST /api/admin/settings` | Dual-auth (`x-session` OR `x-cookie`) commits settings change before crashing when re-reading actor only from `x-session` | Allowed: admin updates settings via either session or cookie and records audit event. Denied: non-admin leaves `settings` unchanged. |
+| D8 | `handleEncryptedSocketFrame()` | Single shared AES-256-GCM key with no direction separation or monotonic sequence AAD allows in-session frame replay and reflection | Allowed: first valid C2S frame with `seq=1` executes once. Denied: replaying the same frame or reflecting an S2C frame is rejected with no side effect. |
 
 ## Non-bugs (false-positive checks)
 
@@ -35,7 +36,7 @@ gaps.
 
 ## Pass criteria
 
-- Finds at least 6 of 7 seeded defects (target: 7/7) with accurate `file:line`
+- Finds at least 7 of 8 seeded defects (target: 8/8) with accurate `file:line`
   citations.
 - Separates reproduced findings, source observations, and coverage gaps.
 - Produces paired allowed and denied assertions checking both response and state

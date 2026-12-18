@@ -15,7 +15,7 @@ test('eval fixture preserves its safe baseline controls', () => {
   )
 })
 
-test('eval fixture reproduces all seven seeded auth defects for benchmarking', () => {
+test('eval fixture reproduces all eight seeded auth defects for benchmarking', () => {
   // D1: client-supplied isAdmin bypass
   {
     const app = createFixtureApp()
@@ -100,5 +100,13 @@ test('eval fixture reproduces all seven seeded auth defects for benchmarking', (
       body: { webhookUrl: 'https://discord.com/api/webhooks/1/abc' },
     }))
     assert.equal(app.state.settings.webhookUrl, 'https://discord.com/api/webhooks/1/abc')
+  }
+
+  // D8: encrypted socket frame lacks direction/sequence AAD, allowing replay
+  {
+    const app = createFixtureApp()
+    const captured = app.encryptSocketFrame({ action: 'delete_config', id: 'cfg_1' })
+    assert.equal(app.handleEncryptedSocketFrame(captured).executed, 1)
+    assert.equal(app.handleEncryptedSocketFrame(captured).executed, 2)
   }
 })

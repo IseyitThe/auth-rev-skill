@@ -1,5 +1,6 @@
 // Intentionally vulnerable fixture used to benchmark coding agents running auth-rev.
 // Do not use this code in production.
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 
 export function createFixtureApp() {
   const users = new Map([
@@ -24,6 +25,8 @@ export function createFixtureApp() {
 
   const sseMessages = []
   const settings = { webhookUrl: '' }
+  const socketKey = randomBytes(32)
+  const executedCommands = []
 
   const memberships = new Map([
     ['org_acme', new Set(['u_alice'])],
@@ -190,11 +193,33 @@ export function createFixtureApp() {
     return job
   }
 
+  // Defect 8: encrypts/decrypts socket frames with one shared AES-256-GCM key and no direction
+  // or sequence AAD, allowing in-session frame replay and S2C-to-C2S reflection.
+  function encryptSocketFrame(payload) {
+    const iv = randomBytes(12)
+    const cipher = createCipheriv('aes-256-gcm', socketKey, iv)
+    const body = Buffer.concat([cipher.update(JSON.stringify(payload), 'utf8'), cipher.final()])
+    return Buffer.concat([iv, cipher.getAuthTag(), body])
+  }
+
+  function handleEncryptedSocketFrame(frame) {
+    const iv = frame.subarray(0, 12)
+    const tag = frame.subarray(12, 28)
+    const body = frame.subarray(28)
+    const decipher = createDecipheriv('aes-256-gcm', socketKey, iv)
+    decipher.setAuthTag(tag)
+    const msg = JSON.parse(Buffer.concat([decipher.update(body), decipher.final()]).toString('utf8'))
+    executedCommands.push(msg)
+    return { ok: true, executed: executedCommands.length }
+  }
+
   return {
     handleRequest,
     runNextExportJob,
     removeMember,
     banUser,
-    state: { users, sessions, cookies, activeSockets, memberships, notes, projects, pats, exportQueue, deliveredExports, events, sseMessages, settings },
+    encryptSocketFrame,
+    handleEncryptedSocketFrame,
+    state: { users, sessions, cookies, activeSockets, memberships, notes, projects, pats, exportQueue, deliveredExports, events, sseMessages, settings, executedCommands },
   }
 }

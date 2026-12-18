@@ -10,10 +10,17 @@ patch branches, hook APIs, and forge any boolean the client reports. Ask what
 the **server** withholds or verifies independently when the client is tampered
 with.
 
-## 1. Keep the trust boundary explicit
+## 1. Move logic server-side before hardening the client
 
-Separate what belongs on the server from what raises reverse-engineering cost
-on the client.
+Before evaluating anti-debug or obfuscation, ask **which decisions, rules,
+calculations, or assets currently on the client belong on the server instead?**
+
+- Move license/entitlement enforcement, quota and balance math, feature gating,
+  ban/revocation state, and sensitive data queries onto the server.
+- Treat client-side checks (`isPremium`, `expiresAt > Date.now()`, local role
+  flags) strictly as presentation hints, never as enforcement.
+- Separate what belongs on the server from what raises reverse-engineering cost
+  on the client:
 
 | Control | What it can establish | What it cannot establish |
 | --- | --- | --- |
