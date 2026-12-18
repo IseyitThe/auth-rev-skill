@@ -16,12 +16,58 @@ what reaches the recipient.
 
 ## Quick start
 
-From the root of the project you want to review, install Auth Rev with the
-[Skills CLI](https://github.com/vercel-labs/skills).
+Install [Auth Rev from npm](https://www.npmjs.com/package/auth-rev) in the
+project you want to review. Choose one of the following methods.
+
+### Install with npx skills
+
+In a project with a `package.json`, install the package and use the
+[Skills CLI](https://github.com/vercel-labs/skills/blob/main/docs/commands.md#skills-sync)
+to sync the bundled skill. Use Node.js 22.20 or later.
 
 ```sh
-npx skills add IseyitThe/auth-rev-skill --skill auth-rev --project
+npm install --save-dev auth-rev@latest
+npx skills sync --include auth-rev --no-remote
 ```
+
+The CLI reads the skill from `node_modules/auth-rev`. To choose agents
+explicitly, see [Skills CLI options](#skills-cli). For OMP or the Auth Rev
+selection menu, use the interactive installer below.
+
+### Choose agents interactively
+
+Run the npm installer in your target directory. This option works without a
+`package.json` and leaves project dependencies unchanged.
+
+```sh
+npx auth-rev@latest
+```
+
+1. **Choose agents.** Type to filter the list. Move with ↑ and ↓, press
+   Space to select or deselect an agent, then press Enter to continue.
+   Selections stay checked while you search for other agents.
+2. **Choose a scope.** Select Project for the current directory or Global
+   for your user account. Project-only agents require Project.
+3. **Review the folders.** Agents that share a folder need just one copy.
+   Press Enter to install, Esc to go back, or Ctrl+C to cancel.
+
+```text
+  AUTH REV     1 / 3   Choose agents
+
+  Search  Type to filter
+  2 selected   2 of 80
+    [x] Claude Code              claude-code
+  > [x] Codex                    codex
+    [ ] Antigravity              antigravity
+    [ ] OMP (Oh My Pi)           omp
+    [ ] Cursor                   cursor
+```
+
+On the first screen, Ctrl+A toggles all matching agents. Esc clears the
+search, then cancels if the search is empty. No skill files are written
+until you confirm the installation.
+
+### Start a review
 
 Open the project in your coding agent and ask for a review. In
 [Codex](https://developers.openai.com/codex/skills/), use `$auth-rev`. In
@@ -156,58 +202,64 @@ acceptance tests for the backend team.
 
 ## Installation options
 
-Choose one installer. The Skills CLI manages skill discovery, links, and
-updates. The standalone installer copies files to the paths you select and
-can print the instructions for agents that accept plain text.
+Choose one installer. The standalone installer provides the menu above.
+The [Skills CLI](https://github.com/vercel-labs/skills) manages its own
+selection prompts, links, and updates.
 
 ### Skills CLI
 
-Install for selected agents in the current project.
+After installing the npm dependency, sync Auth Rev for selected agents in
+the current project.
 
 ```sh
-npx skills add IseyitThe/auth-rev-skill --skill auth-rev -a claude-code codex cursor --project
+npx skills sync --include auth-rev --no-remote -a claude-code codex antigravity
 ```
 
-Install for every agent in the Skills CLI registry. Keep the quotes around
-`"*"` so the shell passes the wildcard to the CLI.
+If you prefer the Skills CLI's `add` command, point it at the installed
+npm package instead of running `sync`.
 
 ```sh
-npx skills add IseyitThe/auth-rev-skill --skill auth-rev --agent "*" --project
+npx skills add ./node_modules/auth-rev --skill auth-rev --project
 ```
 
-Replace `--project` with `--global` to install for your user account.
-Add `--copy` if your environment restricts symbolic links.
+Add `--copy` if your environment restricts symbolic links. The Skills CLI
+uses its own agent list. For [OMP (Oh My Pi)](https://github.com/can1357/oh-my-pi/blob/main/docs/config-usage.md),
+use `npx auth-rev@latest -a omp`.
 
 ### Standalone installer
 
 The standalone installer requires Node.js 22 or later and has no runtime
-dependencies. Run it [directly from GitHub](https://docs.npmjs.com/cli/v11/using-npm/package-spec/)
-with [npx](https://docs.npmjs.com/cli/v11/commands/npx/).
+dependencies. To list all supported agents or install for the first four
+without opening the menu, run the corresponding command.
 
 ```sh
-npx github:IseyitThe/auth-rev-skill --list
-npx github:IseyitThe/auth-rev-skill --agent claude-code --agent codex
+npx auth-rev@latest --list
+npx auth-rev@latest -a claude-code -a codex -a antigravity -a omp
 ```
 
 To install for every supported agent, preview the destinations first.
 `--all` creates directories even for agents you don't use.
 
 ```sh
-npx github:IseyitThe/auth-rev-skill --all --dry-run
-npx github:IseyitThe/auth-rev-skill --all
+npx auth-rev@latest --all --dry-run
+npx auth-rev@latest --all
 ```
 
 | Option | Behavior |
 | --- | --- |
-| No options | Copy the skill to `.agents/skills/auth-rev` in the current directory. |
+| No options | Open the interactive agent picker, scope selector, and installation preview. |
 | `-a ID`, `--agent ID` | Select an agent. Repeat the flag for each additional ID. |
 | `--all` | Select every supported directory for the chosen scope. |
-| `-g`, `--global` | Install under your home directory. |
+| `-g`, `--global` | Install under your home directory. Used alone, this targets `~/.agents/skills/auth-rev`. |
 | `--dir PATH` | Use a custom skills directory. The installer appends `auth-rev`. |
 | `--dry-run` | Preview destinations without writing files. |
 | `--list` | Show all agent IDs and their project and user paths. |
 | `--print` | Print the skill and all five guides without installing them. |
 | `-h`, `--help` | Show command help. |
+
+For scripts and CI, specify `--agent`, `--all`, or `--dir` to skip the menu.
+Running without arguments requires an interactive terminal. A standalone
+`--dry-run` previews the shared project folder, `.agents/skills/auth-rev`.
 
 Use `--dir` on its own or with `--dry-run`. Choose either `--all` or individual
 `--agent` flags. The installer validates the IDs before writing and copies
@@ -227,10 +279,12 @@ example path with the location of this repository.
 node /path/to/auth-rev-skill/bin/auth-rev.mjs --agent codex
 ```
 
+Omit `--agent codex` to open the menu.
+
 If you have a local npm archive, you can install from it offline.
 
 ```sh
-npx --offline --yes --package=/path/to/auth-rev-0.2.0.tgz auth-rev --agent codex
+npx --offline --yes --package=/path/to/auth-rev-0.3.0.tgz auth-rev --agent codex
 ```
 
 For manual installation, copy the entire [auth-rev folder](skills/auth-rev)
@@ -251,17 +305,20 @@ provide sanitized source excerpts and ask for a review and test plan.
 
 ## Supported agents
 
-The standalone installer includes [79 agent IDs](bin/agents.json) based on
-the default paths in `skills@1.11.0`. Several agents read the same directory.
-The installer tests cover 52 project directories and 64 user directories.
+The standalone installer includes [80 agent IDs](bin/agents.json). It uses
+the default paths from `skills@1.11.0` and adds native OMP support.
+Several agents read the same directory.
+The installer tests cover 53 project directories and 65 user directories.
 They verify file placement. Individual agent interfaces and custom profiles
 may behave differently.
 
 | Agent ID | Project directory | User directory |
 | --- | --- | --- |
 | `claude-code` | `.claude/skills` | `~/.claude/skills` |
-| `cline` | `.agents/skills` | `~/.agents/skills` |
 | `codex` | `.agents/skills` | `~/.agents/skills` |
+| `antigravity` | `.agents/skills` | `~/.gemini/config/skills` |
+| `omp` | `.omp/skills` | `~/.omp/agent/skills` |
+| `cline` | `.agents/skills` | `~/.agents/skills` |
 | `cursor` | `.agents/skills` | `~/.cursor/skills` |
 | `gemini-cli` | `.agents/skills` | `~/.gemini/skills` |
 | `github-copilot` | `.agents/skills` | `~/.copilot/skills` |
@@ -293,6 +350,7 @@ the components and conditions it exercised.
 
 | Problem | What to do |
 | --- | --- |
+| The menu doesn't open | Run the standalone installer without arguments in a terminal. If you redirect input or output, specify the target with `--agent`. |
 | The skill doesn't appear | Check the project root and confirm that the selected directory contains `auth-rev/SKILL.md`. Refresh the skill list or start a new session. |
 | A guide is missing | Copy the full skill folder, including `references/`, or use `--print`. |
 | The skill appears twice | Check for both project and user installations. Look for old symlinks before removing a duplicate. |
@@ -303,8 +361,16 @@ the components and conditions it exercised.
 
 ### Updates and removal
 
-For Skills CLI installations, use `npx skills list`, `npx skills update auth-rev`,
-or `npx skills remove auth-rev`. Match the scope of the original installation.
+For npm installations managed by `skills sync`, update the dependency and
+sync again. Use the same agent options as the original installation.
+
+```sh
+npm install --save-dev auth-rev@latest
+npx skills sync --include auth-rev --no-remote
+```
+
+Use `npx skills list` to check the installation. For copies created with
+`skills add`, use `npx skills remove auth-rev` before reinstalling.
 
 For standalone copies, save any local edits before replacing the folder.
 To uninstall, remove only the relevant `auth-rev` folder. Check whether
@@ -317,6 +383,7 @@ Run the installer tests and inspect the package contents from the repository roo
 ```sh
 npm test
 npm pack --dry-run
+node bin/auth-rev.mjs
 node bin/auth-rev.mjs --all --dry-run
 npx skills add ./skills/auth-rev --list
 ```
@@ -326,8 +393,9 @@ paths, existing installations, invalid arguments, custom directories, and
 plain-text output. The [CI workflow](.github/workflows/test.yml) runs on
 Windows and Linux and compares the installed package with the source files.
 
-When adding an agent to [the path registry](bin/agents.json), specify its
-project and user directories relative to their respective roots. Use
+When adding an agent to [the path registry](bin/agents.json), supply its
+project directory, user directory, and display name in that order.
+Keep both paths relative to their respective roots. Use
 `null` for a project-only agent. Run the tests and check the output of
 `node bin/auth-rev.mjs --list` before submitting a change.
 

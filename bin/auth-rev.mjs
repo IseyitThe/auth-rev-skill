@@ -6,11 +6,11 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 
 const source = fileURLToPath(new URL('../skills/auth-rev/', import.meta.url))
-// Default project and home paths from skills 1.11.0. Custom profiles can use --dir.
+// Registry order controls both the picker and --list.
 const agents = new Map(Object.entries(JSON.parse(readFileSync(new URL('agents.json', import.meta.url), 'utf8'))))
 if (process.platform === 'win32') agents.get('reasonix')[1] = 'AppData/Roaming/reasonix/skills'
 
-function main() {
+async function main() {
   const { values: args } = parseArgs({
     options: {
       agent: { type: 'string', multiple: true, short: 'a' },
@@ -23,11 +23,13 @@ function main() {
       help: { type: 'boolean', short: 'h' },
     },
   })
-  if (args.help) return console.log(`Usage: auth-rev [--agent ID ... | --all] [--global] [--dry-run]
+  if (args.help) return console.log(`Usage: auth-rev
+       auth-rev [--agent ID ... | --all] [--global] [--dry-run]
        auth-rev --dir PATH [--dry-run]
        auth-rev --list | --print | --help
 
-By default, Auth Rev installs in .agents/skills/auth-rev under the current directory.
+Run without arguments to choose agents, scope, and destinations in the terminal.
+Use --agent, --all, or --dir to install without the menu.
 
   -a, --agent ID  Select an agent. Repeat the flag for each additional ID.
       --all       Install in every supported directory for the chosen scope.
@@ -50,6 +52,20 @@ The installer skips existing destinations and preserves local edits.`)
       if (file.endsWith('.md')) console.log(`\n---\n\n## references/${file}\n\n` + readFileSync(join(source, 'references', file), 'utf8'))
     }
     return
+  }
+
+  if (!Object.keys(args).length) {
+    if (!process.stdin.isTTY || !process.stdout.isTTY) {
+      throw new Error('The menu needs an interactive terminal. Use --agent ID, --all, or --dir PATH.')
+    }
+    const { chooseInstallation } = await import('./menu.mjs')
+    const choice = await chooseInstallation(agents)
+    if (!choice) {
+      console.log('Installation cancelled. No files changed.')
+      process.exitCode = 130
+      return
+    }
+    Object.assign(args, choice)
   }
 
   if (args.dir !== undefined) {
@@ -98,7 +114,7 @@ function install(root, parts, preview) {
 }
 
 try {
-  main()
+  await main()
 } catch (error) {
   console.error(`auth-rev: ${error.message}`)
   process.exitCode = 1
