@@ -22,5 +22,8 @@ jobs:
           cp "$archive" smoke/
           cd smoke
           npx --offline --yes --package="./$archive" auth-rev --all
-          diff -r ../skills/auth-rev .agents/skills/auth-rev
-          diff -r ../skills/auth-rev .claude/skills/auth-rev
+          diff -r -x .auth-rev.json ../skills/auth-rev .agents/skills/auth-rev
+          diff -r -x .auth-rev.json ../skills/auth-rev .claude/skills/auth-rev
+          npx --offline --yes --package="./$archive" auth-rev --remove --all
+          test ! -e .agents/skills/auth-rev
+          test ! -e .claude/skills/auth-rev

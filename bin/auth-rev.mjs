@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-import { cpSync, lstatSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+import { detectAgents } from './detect.mjs'
+import { applyAction, source } from './install.mjs'
 
-const source = fileURLToPath(new URL('../skills/auth-rev/', import.meta.url))
 // Registry order controls both the picker and --list.
 const agents = new Map(Object.entries(JSON.parse(readFileSync(new URL('agents.json', import.meta.url), 'utf8'))))
 if (process.platform === 'win32') agents.get('reasonix')[1] = 'AppData/Roaming/reasonix/skills'
@@ -18,29 +18,41 @@ async function main() {
       global: { type: 'boolean', short: 'g' },
       dir: { type: 'string' },
       'dry-run': { type: 'boolean' },
+      update: { type: 'boolean' },
+      remove: { type: 'boolean' },
+      detect: { type: 'boolean' },
       list: { type: 'boolean' },
       print: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   })
   if (args.help) return console.log(`Usage: auth-rev
-       auth-rev [--agent ID ... | --all] [--global] [--dry-run]
-       auth-rev --dir PATH [--dry-run]
-       auth-rev --list | --print | --help
+       auth-rev [--update | --remove] [--agent ID ... | --all] [--global] [--dry-run]
+       auth-rev [--update | --remove] --dir PATH [--dry-run]
+       auth-rev --detect | --list | --print | --help
 
-Run without arguments to choose agents, scope, and destinations in the terminal.
-Use --agent, --all, or --dir to install without the menu.
+Run without arguments to manage Auth Rev. Detected agents start selected.
+Use --agent, --all, or --dir to skip the menu.
 
   -a, --agent ID  Select an agent. Repeat the flag for each additional ID.
       --all       Install in every supported directory for the chosen scope.
   -g, --global    Install under your home directory.
       --dir PATH  Use a custom skills directory. Auth Rev appends "auth-rev".
       --dry-run   Preview destinations without writing files.
+      --detect    List agents detected on this computer.
+      --update    Refresh existing copies from this package.
+      --remove    Remove existing copies from the selected folders.
       --list      Show agent IDs and their project and user directories.
       --print     Print the skill and all five guides without installing.
   -h, --help      Show this help.
 
-The installer skips existing destinations and preserves local edits.`)
+Updates and removals skip modified folders and links. Shared paths affect all readers.`)
+  if (args.detect) {
+    const detected = detectAgents(agents)
+    for (const id of detected) console.log([id, agents.get(id)[2]].join('\t'))
+    if (!detected.size) console.log('No agents detected. Use --list to see available agents.')
+    return
+  }
   if (args.list) {
     console.log('ID\tPROJECT\tHOME')
     for (const [id, [project, home]] of agents) console.log([id, project, home ?? '-'].join('\t'))
@@ -59,20 +71,23 @@ The installer skips existing destinations and preserves local edits.`)
       throw new Error('The menu needs an interactive terminal. Use --agent ID, --all, or --dir PATH.')
     }
     const { chooseInstallation } = await import('./menu.mjs')
-    const choice = await chooseInstallation(agents)
+    const choice = await chooseInstallation(agents, detectAgents(agents))
     if (!choice) {
-      console.log('Installation cancelled. No files changed.')
+      console.log('Cancelled. No files changed.')
       process.exitCode = 130
       return
     }
     Object.assign(args, choice)
   }
 
+  if (args.update && args.remove) throw new Error('Choose either --update or --remove.')
+  const action = args.update ? 'update' : args.remove ? 'remove' : 'install'
   if (args.dir !== undefined) {
     if (!args.dir.trim() || args.agent || args.all || args.global) throw new Error('Give --dir a path and omit --agent, --all, and --global.')
-    return install(resolve(args.dir), [], args['dry-run'])
+    return applyAction(resolve(args.dir), '', action, args['dry-run'])
   }
   if (args.all && args.agent) throw new Error('Choose either --all or individual --agent flags.')
+  if (action !== 'install' && !args.all && !args.agent) throw new Error('Specify --agent ID, --all, or --dir PATH.')
   const root = args.global ? homedir() : process.cwd()
   const paths = new Set()
   if (!args.agent && !args.all) paths.add('.agents/skills')
@@ -85,32 +100,12 @@ The installer skips existing destinations and preserves local edits.`)
   }
   for (const path of paths) {
     try {
-      install(root, path.split('/'), args['dry-run'])
+      applyAction(root, path, action, args['dry-run'])
     } catch (error) {
       console.error(`auth-rev: ${error.message}`)
       process.exitCode = 1
     }
   }
-}
-
-function install(root, parts, preview) {
-  let parent = root
-  for (const part of parts) {
-    parent = join(parent, part)
-    const stat = lstatSync(parent, { throwIfNoEntry: false })
-    if (stat && !stat.isDirectory()) throw new Error(`Cannot install through ${parent}. Use --dir with the resolved skills directory.`)
-  }
-  const target = join(parent, 'auth-rev')
-  if (lstatSync(target, { throwIfNoEntry: false })) {
-    console.log(`Skipped existing path: ${target}`)
-    if (!preview) process.exitCode = 1
-    return
-  }
-  if (preview) return console.log(`Would install: ${target}`)
-  mkdirSync(parent, { recursive: true })
-  mkdirSync(target)
-  cpSync(source, target, { recursive: true, force: false, errorOnExist: true })
-  console.log(`Installed Auth Rev in ${target}`)
 }
 
 try {

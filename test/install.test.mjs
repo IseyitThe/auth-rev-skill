@@ -1,17 +1,20 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative } from 'node:path'
 import { PassThrough } from 'node:stream'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { chooseInstallation } from '../bin/menu.mjs'
+import { detectAgents } from '../bin/detect.mjs'
+import { version } from '../bin/install.mjs'
 
 const cli = fileURLToPath(new URL('../bin/auth-rev.mjs', import.meta.url))
 const skill = join('.agents', 'skills', 'auth-rev')
 const source = fileURLToPath(new URL('../skills/auth-rev/', import.meta.url))
 const files = readdirSync(source, { recursive: true, withFileTypes: true }).filter(file => file.isFile())
+const agents = new Map(Object.entries(JSON.parse(readFileSync(new URL('../bin/agents.json', import.meta.url)))))
 
 function fixture(t) {
   const cwd = mkdtempSync(join(tmpdir(), 'auth-rev-'))
@@ -116,15 +119,14 @@ test('help, missing terminal, and unknown arguments do not install anything', t 
   assert.ok(!existsSync(join(cwd, '.agents')))
 })
 
-async function menu(keys) {
-  const agents = new Map(Object.entries(JSON.parse(readFileSync(new URL('../bin/agents.json', import.meta.url)))))
+async function menu(keys, detected = new Set(), roots = ['test-project', 'test-home']) {
   const input = new PassThrough()
   const output = new PassThrough()
   input.isRaw = false
   input.setRawMode = raw => { input.isRaw = raw }
   let screen = ''
   output.on('data', chunk => { screen = chunk.toString() })
-  const done = chooseInstallation(agents, input, output)
+  const done = chooseInstallation(agents, detected, input, output, roots)
   const chunks = keys.split('<Esc>')
   input.write(chunks[0])
   for (const chunk of chunks.slice(1)) {
@@ -176,4 +178,76 @@ test('cancellation, empty selection, and end of input never confirm installation
   for (const keys of ['\r\r\r', ' \r\r\x03', ' \r\r', 'unknownagent \r\r\r']) {
     assert.equal((await menu(keys)).choice, null)
   }
+})
+
+test('detects commands and profiles without running agents or mistaking skill folders for agents', async t => {
+  const { cwd, home } = fixture(t)
+  const bin = join(cwd, 'bin')
+  mkdirSync(bin)
+  const command = join(bin, process.platform === 'win32' ? 'claude.cmd' : 'claude')
+  writeFileSync(command, 'not an actual program')
+  chmodSync(command, 0o755)
+  mkdirSync(join(home, '.codex'), { recursive: true })
+  writeFileSync(join(home, '.codex/config.toml'), '')
+  mkdirSync(join(home, '.agents/skills/auth-rev'), { recursive: true })
+  mkdirSync(join(home, '.cursor/skills/auth-rev'), { recursive: true })
+  writeFileSync(join(home, '.cursor/mcp.json'), '{}')
+  const detected = detectAgents(agents, home, { PATH: bin })
+  assert.deepEqual([...detected], ['claude-code', 'codex'])
+  assert.deepEqual((await menu('\r\r\r', detected, [cwd, home])).choice.agent, [...detected])
+  assert.deepEqual((await menu(' \r\r\r', detected, [cwd, home])).choice.agent, ['codex'])
+  assert.deepEqual((await menu('\x15omp \r\r\r', detected, [cwd, home])).choice.agent, ['omp'])
+})
+
+test('menu actions target only eligible copies and require explicit removal confirmation', async t => {
+  const { cwd, home, run } = fixture(t)
+  assert.equal(run('-a', 'codex', '-g').status, 0)
+  const pick = keys => menu('\r\x1b[B\r' + keys, new Set(['claude-code', 'codex']), [cwd, home])
+  assert.deepEqual((await pick('\r')).choice, { agent: ['claude-code'], global: true })
+  assert.deepEqual((await pick('\x1b[C\r')).choice, { agent: ['codex'], global: true, update: true })
+  assert.equal((await pick('\x1b[D\r\r')).choice, null)
+  assert.equal((await pick('\x1b[D\rn\x03')).choice, null)
+  assert.deepEqual((await pick('\x1b[D\ry')).choice, { agent: ['codex'], global: true, remove: true })
+  assert.ok(existsSync(join(home, skill)))
+})
+
+test('upgrades an unmodified legacy copy, handles a repeat update and removes only the selected scope', t => {
+  const { cwd, home, run } = fixture(t)
+  assert.equal(run('-a', 'codex').status, 0)
+  assert.equal(run('-a', 'codex', '-g').status, 0)
+  const record = join(cwd, skill, '.auth-rev.json')
+  unlinkSync(record)
+  assert.equal(run('--update', '-a', 'codex', '--dry-run').status, 0)
+  assert.ok(!existsSync(record))
+  const update = run('--update', '-a', 'codex')
+  assert.equal(update.status, 0, update.stderr)
+  assert.equal(JSON.parse(readFileSync(record)).version, version)
+  assert.match(run('--update', '-a', 'codex').stdout, /up to date/)
+  assert.equal(run('--remove', '-a', 'codex', '--dry-run').status, 0)
+  assert.ok(existsSync(record))
+  assert.equal(run('--remove', '-a', 'codex', '-a', 'cursor').status, 0)
+  assert.ok(!existsSync(join(cwd, skill)))
+  assert.ok(existsSync(join(home, skill, 'SKILL.md')))
+  assert.equal(run('--update', '-a', 'codex').status, 0)
+  assert.ok(!existsSync(join(cwd, skill)))
+})
+
+test('modified, unrelated and linked directories survive updates and removal', t => {
+  const { cwd, run } = fixture(t)
+  assert.equal(run('-a', 'codex').status, 0)
+  const entry = join(cwd, skill, 'SKILL.md')
+  writeFileSync(entry, 'Local edit')
+  mkdirSync(join(cwd, 'custom/auth-rev'), { recursive: true })
+  writeFileSync(join(cwd, 'custom/auth-rev/notes.txt'), 'Unrelated')
+  mkdirSync(join(cwd, 'linked'))
+  symlinkSync(join(cwd, skill), join(cwd, 'linked/auth-rev'), 'junction')
+  for (const action of ['--update', '--remove']) {
+    assert.equal(run(action).status, 1)
+    assert.equal(run(action, '--dir', 'custom').status, 1)
+    assert.equal(run(action, '--dir', 'linked').status, 1)
+    assert.equal(run(action, '-a', 'codex').status, 1)
+  }
+  assert.equal(readFileSync(entry, 'utf8'), 'Local edit')
+  assert.equal(readFileSync(join(cwd, 'custom/auth-rev/notes.txt'), 'utf8'), 'Unrelated')
+  assert.ok(existsSync(join(cwd, 'linked/auth-rev')))
 })

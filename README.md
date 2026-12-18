@@ -43,29 +43,42 @@ Run the npm installer in your target directory. This option works without a
 npx auth-rev@latest
 ```
 
-1. **Choose agents.** Type to filter the list. Move with ↑ and ↓, press
-   Space to select or deselect an agent, then press Enter to continue.
-   Selections stay checked while you search for other agents.
-2. **Choose a scope.** Select Project for the current directory or Global
-   for your user account. Project-only agents require Project.
-3. **Review the folders.** Agents that share a folder need just one copy.
-   Press Enter to install, Esc to go back, or Ctrl+C to cancel.
+1. **Choose agents.** Detected agents start checked. Type to search, move
+   with ↑ and ↓, and press Space to toggle a selection. Press Ctrl+U to
+   clear all selections. Press Enter to continue.
+2. **Choose a scope.** Project covers the current directory. Global covers
+   your user account. Each row shows how many unique folders already have
+   Auth Rev, how many need installation, and how many are protected.
+3. **Review changes.** Use ← and → to switch between **Install**, **Update**,
+   and **Remove** when available. The `>` marker shows which folders will
+   change. Press Enter to proceed. Removal also requires Y to confirm.
 
 ```text
-  AUTH REV     1 / 3   Choose agents
+  AUTH REV   v0.4.0    1 / 3   Choose agents
 
   Search  Type to filter
-  2 selected   2 of 80
-    [x] Claude Code              claude-code
-  > [x] Codex                    codex
+  2 selected   2 detected   2 of 80
+    [x] Claude Code              claude-code          detected
+  > [x] Codex                    codex                detected
     [ ] Antigravity              antigravity
     [ ] OMP (Oh My Pi)           omp
     [ ] Cursor                   cursor
 ```
 
-On the first screen, Ctrl+A toggles all matching agents. Esc clears the
-search, then cancels if the search is empty. No skill files are written
-until you confirm the installation.
+Ctrl+A toggles all agents matching the current search. Esc clears the search
+or goes back. Ctrl+C cancels before any changes are applied.
+
+### How detection works
+
+Run `npx auth-rev@latest --detect` to see the suggested agents without
+installing anything. Auth Rev checks executable names on your local PATH,
+common application locations, and agent-specific profile directories.
+It never launches the detected programs. A shared skills directory alone
+doesn't identify which agents you use.
+
+Detection is a hint. A leftover profile can match an uninstalled tool, and
+a custom installation may need manual selection. The menu always lets you
+change the selection before continuing.
 
 ### Start a review
 
@@ -253,6 +266,9 @@ npx auth-rev@latest --all
 | `-g`, `--global` | Install under your home directory. Used alone, this targets `~/.agents/skills/auth-rev`. |
 | `--dir PATH` | Use a custom skills directory. The installer appends `auth-rev`. |
 | `--dry-run` | Preview destinations without writing files. |
+| `--detect` | Show the agents the interactive menu would preselect. |
+| `--update` | Update existing copies to the version of the installer you run. |
+| `--remove` | Remove the selected copies without an interactive confirmation. |
 | `--list` | Show all agent IDs and their project and user paths. |
 | `--print` | Print the skill and all five guides without installing them. |
 | `-h`, `--help` | Show command help. |
@@ -261,14 +277,14 @@ For scripts and CI, specify `--agent`, `--all`, or `--dir` to skip the menu.
 Running without arguments requires an interactive terminal. A standalone
 `--dry-run` previews the shared project folder, `.agents/skills/auth-rev`.
 
-Use `--dir` on its own or with `--dry-run`. Choose either `--all` or individual
-`--agent` flags. The installer validates the IDs before writing and copies
-shared directories only once.
+Choose one targeting method, either `--dir`, `--all`, or individual `--agent`
+flags. The installer validates the IDs before writing and processes shared
+directories only once. A custom `--dir` cannot be combined with `--global`.
 
-**Existing files are preserved.** If a destination already exists, the
-installer skips it and continues with the remaining paths. An install exits
-with status 1 if it skipped an existing path or encountered an error. Check
-the output before retrying.
+**Install** skips existing folders. **Update** and **Remove** skip missing
+folders. If a path is protected, other eligible targets can still succeed.
+Review the output before retrying. See [updates and removal](#updates-and-removal)
+for examples.
 
 ### Local and offline installation
 
@@ -284,7 +300,7 @@ Omit `--agent codex` to open the menu.
 If you have a local npm archive, you can install from it offline.
 
 ```sh
-npx --offline --yes --package=/path/to/auth-rev-0.3.0.tgz auth-rev --agent codex
+npx --offline --yes --package=/path/to/auth-rev-0.4.0.tgz auth-rev --agent codex
 ```
 
 For manual installation, copy the entire [auth-rev folder](skills/auth-rev)
@@ -361,6 +377,30 @@ the components and conditions it exercised.
 
 ### Updates and removal
 
+For standalone installations, run `npx auth-rev@latest`, select the agents
+and the scope you originally used, then choose Update or Remove. Agents that
+share a folder share its copy of Auth Rev. For example, removing the project
+copy for Codex also affects Antigravity if both read `.agents/skills`.
+
+For scripts, name the targets explicitly. The following commands update
+Claude Code and Codex in the current project, then **preview** removal of
+the user-level OMP copy.
+
+```sh
+npx auth-rev@latest --update -a claude-code -a codex
+npx auth-rev@latest --remove --global -a omp --dry-run
+```
+
+Remove `--dry-run` to apply the removal. The command-line flags skip the
+interactive confirmation. For a custom installation, pass the original
+parent directory with `--dir`.
+
+The standalone installer records the version and a checksum in
+`.auth-rev.json`. It also recognizes the unchanged files shipped with
+versions 0.2 and 0.3. It leaves unrecognized folders, local edits, extra
+files, and symbolic links untouched. Use the original package manager for
+linked installations. Back up any edits before replacing a modified copy.
+
 For npm installations managed by `skills sync`, update the dependency and
 sync again. Use the same agent options as the original installation.
 
@@ -371,10 +411,6 @@ npx skills sync --include auth-rev --no-remote
 
 Use `npx skills list` to check the installation. For copies created with
 `skills add`, use `npx skills remove auth-rev` before reinstalling.
-
-For standalone copies, save any local edits before replacing the folder.
-To uninstall, remove only the relevant `auth-rev` folder. Check whether
-other agents share it first.
 
 ## Development
 

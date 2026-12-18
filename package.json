@@ -1,6 +1,6 @@
 {
   "name": "auth-rev",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "An agent skill for tracing authentication flows, testing server-side permissions, and fixing access control bugs.",
   "license": "UNLICENSED",
   "repository": {
@@ -23,6 +23,8 @@
   },
   "files": [
     "bin/auth-rev.mjs",
+    "bin/detect.mjs",
+    "bin/install.mjs",
     "bin/menu.mjs",
     "bin/agents.json",
     "skills/auth-rev/SKILL.md",
